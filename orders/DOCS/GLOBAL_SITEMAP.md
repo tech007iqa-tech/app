@@ -67,11 +67,14 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
   - `new_order.php`: Batch order and invoice builder.
   - `checkout.php`: B2B manifest builder and standardized CSV export.
   - `trends.php`: Historical BI analytics with modular multi-tab architecture, CPU pricing modals, accounting-grade charts, and demand velocity.
-  - `partials/`: Modular page views including `camera_modal.php` (Live HTML5 viewfinder, lens toggle, snap/preview, file drop zone), `inventory_modal.php` (Shelf audit, compact purge actions, deduplication), `trends_tab_velocity.php` (Avg Price before Details, buyer links, CSV export), `trends_tab_pricing.php` (ASP & Valuation Split and Dual-Axis Combo charts, ledger, CSV export), `trends_tab_cpu.php`, `trends_tab_customers.php` (1-click customer intelligence links), `b2b_untested_matrix.php` (live save toasts), `tested_market_tab.php`, `trends_actions.php`, `trends_data.php`, `trends_widgets.php`, `trends_modals.php` (`#customerProfileModal`, `#orderPreviewModal`, `#cpuPricingModal`).
+  - `partials/`: Modular page views including `warehouse/smart_finder_panel.php` (keyboard-first cross-zone smart spreadsheet with omnibox syntax, floating cell editor, Undo/Redo, TSV/CSV export, SSE sync), `warehouse/inventory_modal.php` (unified Rapid Inbound Intake with dynamic 4-sector specs & Smart Inferred Pricing + Dynamic Any-Shelf Audit & Reconciliation), `camera_modal.php` (Live HTML5 viewfinder, lens toggle, snap/preview, file drop zone), `trends_tab_velocity.php` (Avg Price before Details, buyer links, CSV export), `trends_tab_pricing.php` (ASP & Valuation Split and Dual-Axis Combo charts, ledger, CSV export), `trends_tab_cpu.php`, `trends_tab_customers.php` (1-click customer intelligence links), `b2b_untested_matrix.php` (live save toasts), `tested_market_tab.php`, `trends_actions.php`, `trends_data.php`, `trends_widgets.php`, `trends_modals.php` (`#customerProfileModal`, `#orderPreviewModal`, `#cpuPricingModal`).
   - `calendar.php`: Outreach scheduler with lead conversion tracking.
   - `settings.php`: Administrative control panel (schema repair, backups, audit logs).
   - `import_warehouse.php`: Batch inventory CSV intake importer.
 - `api/`:
+  - `warehouse_smart_finder.php`: Authenticated GET catalog returning all active inventory joined with working zones, unpacked specs, live totals, and case-folded facet maps.
+  - `warehouse_shelf_audit.php`: Authenticated GET shelf audit snapshot returning live shelf stock and recent `sold_items` history for any location.
+  - `update_inventory_field.php`: Single-field inline inventory mutation endpoint with CSRF/Auth guards, resolved `working_zone_name`, and audit logging.
   - `media_upload.php`: Universal REST upload endpoint for multipart files and Base64 live canvas snapshots.
   - `media_delete.php`: REST endpoint for cascading photo deletion (disk assets and DB metadata).
 - `core/`:
@@ -84,6 +87,8 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
   - `BackupManager.php`: Automated `.tar` archive creation, monthly partition exports, and recovery.
 - `assets/js/`:
   - `camera_uploader.js`: Universal live camera viewfinder, lens switcher, snapshot capture, and drag & drop photo upload engine.
+  - `warehouse/warehouse_smart_finder.js`: Keyboard-first Smart Inventory Finder engine (omnibox query parser, autocomplete, grouping, floating cell editor, Undo/Redo, TSV/CSV export, SSE sync, Inventory Hub bridge).
+  - `warehouse/warehouse_inventory.js`: Unified Inventory Hub controller (Rapid Inbound Intake + Dynamic Any-Shelf Audit & Reconciliation).
   - `warehouse/warehouse_modals.js`: Warehouse modal controllers, shelf audits, and AJAX photo deletion.
   - `trends/`: Modular client-side logic for the Trends module (`trends_nav.js`, `trends_charts.js`, `trends_matrix.js`, `trends_details.js`, `trends_modals.js`).
 - `DOCS/`:

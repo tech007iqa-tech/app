@@ -40,7 +40,7 @@
             </ul>
             <div style="display: flex; align-items: center; gap: 12px;">
                 <span style="font-size: 0.8rem; color: var(--text-dim); font-weight: 600;">👤 <?= h($_SESSION['username'] ?? 'User') ?></span>
-                <a href="../orders/core/logout.php" style="text-decoration: none; color: #ef4444; font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);">Sign Out</a>
+                <a href="../orders/core/logout.php<?= !empty($_SERVER['REQUEST_URI']) ? '?return_url=' . urlencode($_SERVER['REQUEST_URI']) : '' ?>" style="text-decoration: none; color: #ef4444; font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);">Sign Out</a>
             </div>
         </div>
     </nav>

@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/../../core/Auth.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -17,8 +18,8 @@ if (!isset($_COOKIE['device_id'])) {
 
 // 1. Auto-Redirect if already logged in
 if (isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true) {
-    $return_url = $_GET['return_url'] ?? '';
-    if (!empty($return_url) && preg_match('#^(/[a-zA-Z0-9_\-\./\?=&%#]+|\.\./[a-zA-Z0-9_\-\./\?=&%#]+)$#', $return_url) && !str_starts_with($return_url, '//')) {
+    $return_url = AuthGuard::resolveReturnUrl();
+    if ($return_url !== '') {
         header("Location: " . $return_url);
         exit();
     }
@@ -322,8 +323,8 @@ try {
                         header("Location: ../index.php?view=settings");
                         exit();
                     }
-                    $return_url = $_POST['return_url'] ?? ($_GET['return_url'] ?? '');
-                    if (!empty($return_url) && preg_match('#^(/[a-zA-Z0-9_\-\./\?=&%#]+|\.\./[a-zA-Z0-9_\-\./\?=&%#]+)$#', $return_url) && !str_starts_with($return_url, '//')) {
+                    $return_url = AuthGuard::resolveReturnUrl();
+                    if ($return_url !== '') {
                         header("Location: " . $return_url);
                         exit();
                     }
@@ -555,7 +556,7 @@ try {
         <?php endif; ?>
 
         <form method="POST" action="" id="login-form">
-            <input type="hidden" name="return_url" value="<?= htmlspecialchars($_REQUEST['return_url'] ?? '') ?>">
+            <input type="hidden" name="return_url" value="<?= htmlspecialchars(AuthGuard::resolveReturnUrl()) ?>">
             <div id="username-step">
                 <div class="login-form-group">
                     <div

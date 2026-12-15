@@ -83,4 +83,34 @@ TestRunner::suite('Security & Cryptography Subsystem', function() {
     TestRunner::test('AuthGuard allows non-interactive CLI environments without redirect', function() {
         Assert::true(AuthGuard::check(), 'AuthGuard must pass under CLI');
     });
+
+    TestRunner::test('AuthGuard::sanitizeReturnUrl accepts valid portal and module URLs', function() {
+        Assert::same('/', AuthGuard::sanitizeReturnUrl('/'));
+        Assert::same('/app/', AuthGuard::sanitizeReturnUrl('/app/'));
+        Assert::same('/app/index.php', AuthGuard::sanitizeReturnUrl('/app/index.php'));
+        Assert::same('/app/orders/index.php?view=trends&q=dell+latitude', AuthGuard::sanitizeReturnUrl('/app/orders/index.php?view=trends&q=dell+latitude'));
+        Assert::same('/app/tech/pages/storage.php?tab=donors#row-5', AuthGuard::sanitizeReturnUrl('/app/tech/pages/storage.php?tab=donors#row-5'));
+        Assert::same('../../index.php', AuthGuard::sanitizeReturnUrl('../../index.php'));
+    });
+
+    TestRunner::test('AuthGuard::sanitizeReturnUrl rejects open redirects, CRLF, and auth loops', function() {
+        Assert::same('', AuthGuard::sanitizeReturnUrl(''));
+        Assert::same('', AuthGuard::sanitizeReturnUrl('https://evil.com/phish'));
+        Assert::same('', AuthGuard::sanitizeReturnUrl('//evil.com/phish'));
+        Assert::same('', AuthGuard::sanitizeReturnUrl('/\\evil.com'));
+        Assert::same('', AuthGuard::sanitizeReturnUrl("javascript:alert(1)"));
+        Assert::same('', AuthGuard::sanitizeReturnUrl("/app/\r\nSet-Cookie: a=1"));
+        Assert::same('', AuthGuard::sanitizeReturnUrl('/app/orders/core/login.php'));
+        Assert::same('', AuthGuard::sanitizeReturnUrl('/app/orders/core/logout.php?return_url=/app/'));
+        Assert::same('', AuthGuard::sanitizeReturnUrl('/app/tech/core/login.php'));
+    });
+
+    TestRunner::test('AuthGuard::resolveReturnUrl prefers POST, then GET, then same-origin Referer', function() {
+        $server = ['HTTP_HOST' => 'localhost', 'HTTP_REFERER' => 'http://localhost/app/'];
+        Assert::same('/app/marketing/index.php', AuthGuard::resolveReturnUrl(['return_url' => '/app/marketing/index.php'], ['return_url' => '/app/'], $server));
+        Assert::same('/app/orders/index.php?view=trends', AuthGuard::resolveReturnUrl([], ['return_url' => '/app/orders/index.php?view=trends'], $server));
+        Assert::same('/app/', AuthGuard::resolveReturnUrl([], [], $server));
+        Assert::same('', AuthGuard::resolveReturnUrl([], ['logged_out' => '1'], $server), 'Explicit logout suppresses referer fallback');
+        Assert::same('', AuthGuard::resolveReturnUrl([], [], ['HTTP_HOST' => 'localhost', 'HTTP_REFERER' => 'https://evil.com/app/']), 'Cross-origin referer must be ignored');
+    });
 });

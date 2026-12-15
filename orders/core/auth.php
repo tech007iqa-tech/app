@@ -5,16 +5,15 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . '/Security.php';
 require_once __DIR__ . '/Audit.php';
+require_once __DIR__ . '/../../core/Auth.php';
 Security::init();
 
 /**
  * Access Control Layer
- * Checks if a session is authenticated. If not, redirect to login page.
+ * Checks if a session is authenticated. If not, redirects to login with return_url
+ * (or returns 401 JSON for AJAX/API requests).
  */
-if (!isset($_SESSION['authenticated']) || $_SESSION['authenticated'] !== true) {
-    header("Location: core/login.php");
-    exit();
-}
+AuthGuard::check();
 
 // Enforce password change if using default credentials
 if (isset($_SESSION['force_password_change']) && $_SESSION['force_password_change'] === true) {

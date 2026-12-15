@@ -74,7 +74,7 @@ $activeCategory = strtolower($activeCategory ?? '');
                     🏪 <?= htmlspecialchars($currUser['display_name']) ?>
                 </a>
             <?php else: ?>
-                <a href='login.php' class='nav-signin-btn' title='Sign into your Customer Account'>
+                <a href='login.php<?= !empty($_SERVER['REQUEST_URI']) ? '?return_url=' . urlencode($_SERVER['REQUEST_URI']) : '' ?>' class='nav-signin-btn' title='Sign into your Customer Account'>
                     🔑 Sign In
                 </a>
             <?php endif; ?>

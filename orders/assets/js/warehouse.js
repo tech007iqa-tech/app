@@ -19,7 +19,8 @@ function loadWarehouseModules(callback) {
         'assets/js/warehouse/warehouse_spreadsheet.js',
         'assets/js/warehouse/warehouse_bulk.js',
         'assets/js/warehouse/warehouse_modals.js',
-        'assets/js/warehouse/warehouse_inventory.js'
+        'assets/js/warehouse/warehouse_inventory.js',
+        'assets/js/warehouse/warehouse_smart_finder.js'
     ];
 
     let pending = 0;
@@ -68,14 +69,14 @@ function initWarehouseApp() {
     document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
             e.preventDefault();
-            const sIn = document.getElementById('wh-search');
+            const sIn = document.getElementById('wh-search') || document.getElementById('sf-omnibox');
             if (sIn) {
                 sIn.focus();
                 sIn.select();
             }
         } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
             e.preventDefault();
-            const sIn = document.getElementById('wh-search');
+            const sIn = document.getElementById('wh-search') || document.getElementById('sf-omnibox');
             if (sIn) {
                 sIn.focus();
                 sIn.select();
@@ -164,10 +165,11 @@ function initWarehouseApp() {
         });
     }
 
-    // Initialize Bulk Actions & Spreadsheet mode
+    // Initialize Bulk Actions, Spreadsheet mode & Smart Inventory Finder
     if (typeof initWarehouseBulkActions === 'function') initWarehouseBulkActions();
     if (typeof initWarehouseSpreadsheetEvents === 'function') initWarehouseSpreadsheetEvents();
     if (typeof restoreWarehouseCursorFocus === 'function') restoreWarehouseCursorFocus();
+    if (typeof initWarehouseSmartFinder === 'function') initWarehouseSmartFinder();
 
     // Intercept delete forms for smooth animated row removal
     document.addEventListener('submit', async (e) => {

@@ -15,7 +15,10 @@
                     <span id="preview-company-name" style="font-size: 0.85rem; font-weight: 700; color: var(--accent-color);">Account Name</span>
                 </div>
             </div>
-            <button type="button" onclick="closeOrderPreviewModal()" style="background:none; border:none; cursor:font-size:1.5rem; color:var(--text-secondary); opacity:0.6; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6">&times;</button>
+            <div style="display:flex; align-items:center; gap:14px;">
+                <span id="preview-header-total" style="font-size: 1.05rem; font-weight: 800; color: var(--accent-color); white-space: nowrap;" title="Total Valuation"></span>
+                <button type="button" onclick="closeOrderPreviewModal()" style="background:none; border:none; cursor:pointer; font-size:1.35rem; line-height:1; color:var(--text-secondary); opacity:0.6; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6">&times;</button>
+            </div>
         </div>
 
         <div id="preview-loading" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 0; gap: 15px;">

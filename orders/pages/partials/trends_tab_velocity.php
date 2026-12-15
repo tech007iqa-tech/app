@@ -28,19 +28,20 @@
                 <table class="trends-table" id="table-velocity">
                     <thead>
                         <tr>
-                            <th onclick="sortTable('table-velocity', 0, 'num')">
+                            <th class="date-col" onclick="sortTable('table-velocity', 0, 'date')">Date</th>
+                            <th onclick="sortTable('table-velocity', 1, 'num')">
                                 <span class="rank-header">Rank</span>
                                 <span class="buyer-header">Customer</span>
                             </th>
-                            <th onclick="sortTable('table-velocity', 1, 'str')">Brand</th>
-                            <th onclick="sortTable('table-velocity', 2, 'str')">Model</th>
-                            <th onclick="sortTable('table-velocity', 3, 'num')">Avg Price</th>
-                            <th onclick="sortTable('table-velocity', 4, 'str')">Details</th>
-                            <th onclick="sortTable('table-velocity', 5, 'date')">
+                            <th onclick="sortTable('table-velocity', 2, 'num')">Avg Price</th>
+                            <th onclick="sortTable('table-velocity', 3, 'str')">Brand</th>
+                            <th onclick="sortTable('table-velocity', 4, 'str')">Model</th>
+                            <th onclick="sortTable('table-velocity', 5, 'str')">Details</th>
+                            <th onclick="sortTable('table-velocity', 6, 'date')">
                                 <span class="stock-header">Latest Sold</span>
                                 <span class="order-header">Customer Order</span>
                             </th>
-                            <th onclick="sortTable('table-velocity', 6, 'num')" class="sort-desc">Units Sold</th>
+                            <th onclick="sortTable('table-velocity', 7, 'num')" class="sort-desc">Units Sold</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -65,13 +66,7 @@
                                         if ($o_id) {
                                             $clean_order_ids[] = $o_id;
                                             if (count($order_links) < 5) {
-                                                $display_date_badge = '';
-                                                if ($o_date) {
-                                                    $d_parts = explode('-', $o_date);
-                                                    $fmt_date = (count($d_parts) === 3 && $d_parts[0] === $current_year) ? ($d_parts[1] . '-' . $d_parts[2]) : $o_date;
-                                                    $display_date_badge = ' <span style="font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-main);">(' . htmlspecialchars($fmt_date) . ')</span>';
-                                                }
-                                                $order_links[] = '<span><a href="#" onclick="openOrderPreviewModal(event, \'' . htmlspecialchars($o_id) . '\')" class="order-preview-link"><code>' . htmlspecialchars($o_id) . '</code></a>' . $display_date_badge . '</span>';
+                                                $order_links[] = '<span><a href="#" onclick="openOrderPreviewModal(event, \'' . htmlspecialchars($o_id) . '\')" class="order-preview-link"><code>' . htmlspecialchars($o_id) . '</code></a></span>';
                                             }
                                         }
                                     }
@@ -112,16 +107,20 @@
                                 data-series="<?= htmlspecialchars($item['series'] ?? '') ?>"
                                 data-cpu="<?= htmlspecialchars($item['cpu'] ?? '') ?>"
                                 <?= $is_extra_row ? 'style="display: none;"' : '' ?>>
+                                <td class="date-col" data-sort-val="<?= htmlspecialchars($first_date) ?>" title="<?= htmlspecialchars(implode(', ', $unique_dates)) ?>">
+                                    <?= htmlspecialchars($display_date ?: '—') ?>
+                                </td>
                                 <td>
                                     <span class="rank-cell" style="font-weight: 900; color: var(--accent-color);">#<?= $idx + 1 ?></span>
                                     <span class="buyer-cell" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-color);">
                                         <?php
                                         if (!empty($item['buyer_names'])) {
+                                            $cust_id_js = htmlspecialchars(addslashes($item['customer_id'] ?? ''), ENT_QUOTES);
                                             $buyers = array_map('trim', explode(',', $item['buyer_names']));
                                             $buyer_links = [];
                                             foreach ($buyers as $b) {
                                                 if (!empty($b)) {
-                                                    $buyer_links[] = '<a href="#" onclick="openCustomerProfileModal(event, \'\', \'' . htmlspecialchars(addslashes($b), ENT_QUOTES) . '\')" class="customer-profile-link" style="color: inherit; text-decoration: underline; text-underline-offset: 2px;">' . htmlspecialchars($b) . '</a>';
+                                                    $buyer_links[] = '<a href="#" onclick="openCustomerProfileModal(event, \'' . $cust_id_js . '\', \'' . htmlspecialchars(addslashes($b), ENT_QUOTES) . '\')" class="customer-profile-link" style="color: inherit; text-decoration: underline; text-underline-offset: 2px;">' . htmlspecialchars($b) . '</a>';
                                                 }
                                             }
                                             echo implode(', ', $buyer_links);
@@ -131,9 +130,9 @@
                                         ?>
                                     </span>
                                 </td>
+                                <td data-sort-val="<?= $item['avg_price'] ?>">$<?= number_format($item['avg_price'], 2) ?></td>
                                 <td><strong><?= htmlspecialchars($item['brand']) ?></strong></td>
                                 <td><?= htmlspecialchars($item['model']) ?></td>
-                                <td data-sort-val="<?= $item['avg_price'] ?>">$<?= number_format($item['avg_price'], 2) ?></td>
                                 <td>
                                     <div style="font-size: 0.8rem; color: var(--text-secondary);">
                                         <?= htmlspecialchars($item['series'] ?? '') ?>
@@ -178,7 +177,7 @@
                     $height = ($item['total_qty'] / $max_qty) * 100;
                 ?>
                     <div class="bar-container">
-                        <div class="chart-bar" style="height: <?= $height ?>%;" title="<?= $item['total_qty'] ?> units"></div>
+                        <div class="chart-bar" style="height: <?= $height ?>%;" title="<?= $item['total_qty'] ?> units @ $<?= number_format($item['avg_price'], 2) ?><?= !empty($item['buyer_names']) ? ' (' . htmlspecialchars($item['buyer_names']) . ')' : '' ?>"></div>
                         <div class="bar-label" title="<?= htmlspecialchars($item['model']) ?>"><?= htmlspecialchars($item['model']) ?></div>
                     </div>
                 <?php endforeach; ?>

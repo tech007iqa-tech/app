@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/../../core/Auth.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -22,7 +23,8 @@ if (isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true) {
     }
     $role = $_SESSION['role'] ?? '';
     if ($role === 'Admin' || strpos($role, 'Technician') !== false) {
-        header("Location: ../index.php");
+        $return_url = AuthGuard::resolveReturnUrl();
+        header("Location: " . ($return_url !== '' ? $return_url : '../index.php'));
         exit();
     }
 }
@@ -298,7 +300,8 @@ try {
                         if (isset($_SESSION['force_password_change']) && $_SESSION['force_password_change'] === true) {
                             header("Location: ../pages/settings.php");
                         } else {
-                            header("Location: ../index.php");
+                            $return_url = AuthGuard::resolveReturnUrl();
+                            header("Location: " . ($return_url !== '' ? $return_url : '../index.php'));
                         }
                         exit();
                     } else {
@@ -510,6 +513,7 @@ try {
         <?php endif; ?>
 
         <form method="POST" action="" id="login-form">
+            <input type="hidden" name="return_url" value="<?= htmlspecialchars(AuthGuard::resolveReturnUrl()) ?>">
             <div id="username-step">
                 <div class="login-form-group">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">

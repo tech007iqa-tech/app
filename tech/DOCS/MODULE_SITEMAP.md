@@ -32,7 +32,7 @@ c:\xampp\htdocs\app\tech\
 │   ├── pass_warehouse.php                 # Handoff flag dispatch to warehouse racking
 │   ├── print_label.php                    # Thermal FODT label generator (Page A + Page B)
 │   ├── promote_storage.php                # Status transitions: promote to Good or retire as scrapped
-│   ├── request_actions.php                # Tech deletion requests & status downgrades
+│   ├── request_actions.php                # Full-spec log edits (+ labels.db sync & audit), tech deletion requests & status downgrades
 │   ├── search_logs.php                    # Rapid serial/make/model autocomplete search
 │   ├── update_part.php                    # Component stock quantity adjustments
 │   └── update_storage.php                 # Storage unit edits & component harvest audit logging
@@ -63,7 +63,7 @@ c:\xampp\htdocs\app\tech\
     ├── admin_audit.php                    # Admin-only technician throughput & audit trail
     ├── inventory.php                      # Component stock tracking & reorder workbench
     ├── labels.php                         # Label directory & thermal reprint center
-    ├── logs.php                           # Main Hardware Testing Workbench (Intake, Filter, Edit)
+    ├── logs.php                           # Main Hardware Testing Workbench (Intake + BIOS Lock Pick, Structured Full-Spec Edit, Filter)
     ├── print_storage_label.php            # 2"x1" thermal label station with vector Code 128 barcodes
     ├── settings.php                       # Module configuration & user profile
     └── storage.php                        # Master Touch-First Storage & Donor Workbench

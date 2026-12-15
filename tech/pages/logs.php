@@ -400,8 +400,14 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                                             </div>
                                         </div>
                                         <div class="form-group">
-                                            <label for="intake_bios_state">BIOS Security Lock</label>
-                                            <select id="intake_bios_state" name="bios_state" class="form-control">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                                <label for="intake_bios_state" style="margin-bottom: 0;">BIOS Security Lock</label>
+                                                <label style="font-size: 0.75rem; color: #2563eb; cursor: pointer; font-weight: 800; display: flex; align-items: center; gap: 4px;" title="Lock in your BIOS Security Lock pick across resets, barcode scans, and page reloads">
+                                                    <input type="checkbox" id="intake_pin_bios" onchange="onBiosPinChange()" style="accent-color: #2563eb;">
+                                                    <span id="intake_pin_bios_label">📌 Lock Pick</span>
+                                                </label>
+                                            </div>
+                                            <select id="intake_bios_state" name="bios_state" class="form-control" onchange="onBiosStateChange()">
                                                 <option value="Unlocked" selected>🟢 Open / Unlocked</option>
                                                 <option value="Locked">🔒 Password Locked</option>
                                                 <option value="Unknown">Unknown / Pending</option>
@@ -778,97 +784,259 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
     <!-- Hidden Iframe for Direct Web Thermal Printing -->
     <iframe id="thermalPrintFrame" style="display:none; width:0; height:0; border:none;"></iframe>
 
-    <!-- Edit Log Modal -->
-    <div id="editModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); z-index: 10002; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
-        <div style="background: white; border-radius: 16px; width: 90%; max-width: 750px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); overflow: hidden; border: 1px solid #cbd5e1;">
-            <div style="padding: 20px 24px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
-                <h2 style="margin: 0; font-size: 1.25rem; color: #1e293b;">✏️ Edit Log Entry</h2>
-                <button type="button" onclick="closeEditModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
-            </div>
-            <form id="editForm" style="padding: 24px; margin-bottom: 0;">
-                <input type="hidden" name="id" id="edit-id">
-                <input type="hidden" name="action" value="edit">
-
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label>QTY</label>
-                        <input type="number" class="form-control" name="qty" id="edit-qty" min="1" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Make</label>
-                        <input type="text" class="form-control" name="make" id="edit-make" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Model</label>
-                        <input type="text" class="form-control" name="model" id="edit-model" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Series</label>
-                        <input type="text" class="form-control" name="series" id="edit-series">
-                    </div>
-                    <div class="form-group">
-                        <label>Serial Number (S/N)</label>
-                        <input type="text" class="form-control" name="serial_number" id="edit-serial_number" style="font-family: monospace; font-weight: 700;">
-                    </div>
-                    <div class="form-group">
-                        <label>CPU</label>
-                        <input type="text" class="form-control" name="cpu" id="edit-cpu">
-                    </div>
-                    <div class="form-group">
-                        <label>RAM</label>
-                        <input type="text" class="form-control" name="ram" id="edit-ram">
-                    </div>
-                    <div class="form-group">
-                        <label>Storage</label>
-                        <input type="text" class="form-control" name="storage" id="edit-storage">
-                    </div>
-                    <div class="form-group">
-                        <label>Shelf Location</label>
-                        <input type="text" class="form-control" name="location" id="edit-location">
-                    </div>
-                    <div class="form-group">
-                        <label>Delivery Status</label>
-                        <select class="form-control" name="delivery_status" id="edit-delivery_status">
-                            <option value="Pending">Pending</option>
-                            <option value="Delivered to Shelf">Delivered to Shelf</option>
-                            <option value="Delivered to Order">Delivered to Order</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Delivery Destination</label>
-                        <input type="text" class="form-control" name="delivery_destination" id="edit-delivery_destination">
-                    </div>
-                    <div class="form-group">
-                        <label>Batch / Lot #</label>
-                        <input type="text" class="form-control" name="batch_number" id="edit-batch_number" placeholder="e.g. LOT-5400-A">
-                    </div>
-                    <div class="form-group">
-                        <label>GPU</label>
-                        <input type="text" class="form-control" name="gpu" id="edit-gpu">
-                    </div>
-                    <div class="form-group">
-                        <label>Battery</label>
-                        <input type="text" class="form-control" name="battery" id="edit-battery">
-                    </div>
-                    <div class="form-group">
-                        <label>BIOS State</label>
-                        <input type="text" class="form-control" name="bios_state" id="edit-bios_state">
-                    </div>
-                    <div class="form-group">
-                        <label>OS</label>
-                        <input type="text" class="form-control" name="os" id="edit-os">
-                    </div>
-                    <div class="form-group span-2">
-                        <label>Notes</label>
-                        <input type="text" class="form-control" name="notes" id="edit-notes">
+    <!-- Edit Log Modal (Upgraded Structured Technical Editor) -->
+    <div id="editModal" class="edit-log-overlay" style="display: none;" onclick="if(event.target === this) closeEditModal()">
+        <div class="edit-log-dialog" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+            <!-- Sticky Header -->
+            <div class="edit-log-header">
+                <div class="edit-log-header-left">
+                    <div class="edit-log-icon">✏️</div>
+                    <div>
+                        <div class="edit-log-title-row">
+                            <h2 id="editModalTitle">Edit Log Entry</h2>
+                            <span id="edit-badge-id" class="edit-meta-pill">#0</span>
+                            <span id="edit-badge-status" class="edit-meta-pill edit-pill-good">GOOD</span>
+                            <a id="edit-badge-label" href="#" target="_blank" class="edit-meta-pill edit-pill-label" style="display:none;" title="Open linked label in Labels System">🏷️ Label #0 ↗</a>
+                            <span id="edit-badge-tech" class="edit-meta-pill edit-pill-tech" style="display:none;">👤 Tech</span>
+                        </div>
+                        <p class="edit-log-subtitle">Changes sync automatically with the Hardware Log and linked Thermal Label. Press <kbd>Ctrl+Enter</kbd> to save.</p>
                     </div>
                 </div>
+                <button type="button" class="edit-close-btn" onclick="closeEditModal()" title="Close (Esc)" aria-label="Close edit dialog">&times;</button>
+            </div>
 
-                <div id="editFormMessage" style="font-weight: bold; text-align: center; font-size: 0.9rem; margin-bottom: 15px;"></div>
+            <form id="editForm" class="edit-log-form">
+                <input type="hidden" name="id" id="edit-id">
+                <input type="hidden" name="action" value="edit">
+                <input type="hidden" name="cpu" id="edit-cpu">
+                <input type="hidden" name="cosmetic_grade" id="edit-cosmetic_grade">
 
-                <div style="display: flex; justify-content: flex-end; gap: 12px;">
-                    <button type="button" onclick="closeEditModal()" style="padding: 10px 20px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; font-weight: 700; cursor: pointer;">Cancel</button>
-                    <button type="submit" id="btnSaveEditLog" class="btn-submit" style="padding: 10px 30px;">Save Changes</button>
+                <!-- Scrollable Sections Body -->
+                <div class="edit-log-body">
+
+                    <!-- SECTION 1: HARDWARE IDENTITY -->
+                    <section class="edit-section edit-sec-identity">
+                        <div class="edit-section-head">
+                            <span>💻 Hardware Identity</span>
+                            <?php if ($is_admin): ?>
+                            <div class="edit-status-switch" title="Admin: toggle Good / Bad status">
+                                <label for="edit-status" style="font-size:0.72rem; font-weight:800; color:#64748b; text-transform:uppercase;">QC Status:</label>
+                                <select id="edit-status" name="status" class="edit-inline-select" onchange="syncEditStatusBadge(this.value)">
+                                    <option value="Good">✅ Good</option>
+                                    <option value="Bad">❌ Bad</option>
+                                </select>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="edit-quick-pills" id="edit-brand-pills" role="group" aria-label="Quick brand selection">
+                            <button type="button" class="edit-pill-btn" data-edit-brand="Dell">Dell</button>
+                            <button type="button" class="edit-pill-btn" data-edit-brand="Lenovo">Lenovo</button>
+                            <button type="button" class="edit-pill-btn" data-edit-brand="HP">HP</button>
+                            <button type="button" class="edit-pill-btn" data-edit-brand="Apple">Apple</button>
+                            <button type="button" class="edit-pill-btn" data-edit-brand="Acer">Acer</button>
+                            <button type="button" class="edit-pill-btn" data-edit-brand="Asus">Asus</button>
+                            <button type="button" class="edit-pill-btn" data-edit-brand="Microsoft">Microsoft</button>
+                        </div>
+
+                        <div class="edit-grid-3">
+                            <div class="form-group">
+                                <label for="edit-make">Make / Brand *</label>
+                                <input type="text" class="form-control" name="make" id="edit-make" required oninput="syncEditBrandPills()" placeholder="e.g. Dell">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-model">Model *</label>
+                                <input type="text" class="form-control" name="model" id="edit-model" required placeholder="e.g. Latitude 5420">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-series">Series</label>
+                                <input type="text" class="form-control" name="series" id="edit-series" placeholder="e.g. ThinkPad / M1 2020">
+                            </div>
+                        </div>
+
+                        <div class="edit-grid-3" style="margin-top: 12px;">
+                            <div class="form-group">
+                                <label for="edit-serial_number">Serial Number (S/N)</label>
+                                <input type="text" class="form-control" name="serial_number" id="edit-serial_number" style="font-family: monospace; font-weight: 800;" placeholder="Scan or type S/N">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-batch_number">Batch / Lot #</label>
+                                <input type="text" class="form-control" name="batch_number" id="edit-batch_number" placeholder="e.g. LOT-5400-A">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-qty">Quantity *</label>
+                                <input type="number" class="form-control" name="qty" id="edit-qty" min="1" required style="font-family: monospace; font-weight: 800;">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- SECTION 2: PROCESSOR, MEMORY & STORAGE -->
+                    <section class="edit-section edit-sec-compute">
+                        <div class="edit-section-head">
+                            <span>⚡ Processor, Memory &amp; Storage</span>
+                            <span id="edit-cpu-preview" class="edit-cpu-preview">CPU: —</span>
+                        </div>
+
+                        <div class="edit-grid-4">
+                            <div class="form-group">
+                                <label for="edit-cpu_specs">Processor Model</label>
+                                <input type="text" class="form-control" name="cpu_specs" id="edit-cpu_specs" placeholder="e.g. i5-8365U" oninput="updateEditCpuPreview()">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-cpu_gen">CPU Gen / Family</label>
+                                <input type="text" class="form-control" name="cpu_gen" id="edit-cpu_gen" list="edit-cpu-gen-list" placeholder="e.g. 8th Gen, Apple M1" oninput="updateEditCpuPreview()">
+                                <datalist id="edit-cpu-gen-list">
+                                    <option value="14th Gen"><option value="13th Gen"><option value="12th Gen"><option value="11th Gen">
+                                    <option value="10th Gen"><option value="9th Gen"><option value="8th Gen"><option value="7th Gen">
+                                    <option value="6th Gen"><option value="Apple M1"><option value="Apple M2"><option value="Apple M3">
+                                    <option value="Ryzen 5"><option value="Ryzen 7"><option value="Intel Core">
+                                </datalist>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-cpu_cores">Cores</label>
+                                <input type="text" class="form-control" name="cpu_cores" id="edit-cpu_cores" placeholder="e.g. 4 Cores">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-cpu_speed">Clock Speed</label>
+                                <input type="text" class="form-control" name="cpu_speed" id="edit-cpu_speed" placeholder="e.g. 1.80 GHz">
+                            </div>
+                        </div>
+
+                        <div class="edit-grid-2" style="margin-top: 14px;">
+                            <div class="form-group">
+                                <label for="edit-ram">RAM Memory</label>
+                                <div class="edit-quick-pills edit-pills-compact" id="edit-ram-pills">
+                                    <button type="button" class="edit-pill-btn" data-edit-ram="4 GB">4 GB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-ram="8 GB">8 GB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-ram="16 GB">16 GB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-ram="32 GB">32 GB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-ram="64 GB">64 GB</button>
+                                </div>
+                                <input type="text" class="form-control" name="ram" id="edit-ram" placeholder="e.g. 16 GB" oninput="syncEditSpecPills('ram')">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="edit-storage">Storage Drive</label>
+                                <div class="edit-quick-pills edit-pills-compact" id="edit-storage-pills">
+                                    <button type="button" class="edit-pill-btn" data-edit-storage="128 GB SSD">128 GB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-storage="256 GB SSD">256 GB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-storage="512 GB SSD">512 GB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-storage="1 TB SSD">1 TB</button>
+                                    <button type="button" class="edit-pill-btn" data-edit-storage="No SSD">No SSD</button>
+                                </div>
+                                <input type="text" class="form-control" name="storage" id="edit-storage" placeholder="e.g. 256 GB SSD" oninput="syncEditSpecPills('storage')">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- SECTION 3: DIAGNOSTICS, CONDITION & SECURITY -->
+                    <section class="edit-section edit-sec-diag">
+                        <div class="edit-section-head">
+                            <span>🔬 Diagnostics, Condition &amp; Security</span>
+                        </div>
+
+                        <div class="edit-grid-3">
+                            <div class="form-group">
+                                <label for="edit-bios_state">BIOS Security Lock</label>
+                                <select class="form-control" name="bios_state" id="edit-bios_state">
+                                    <option value="Unlocked">🟢 Open / Unlocked</option>
+                                    <option value="Locked">🔒 Password Locked</option>
+                                    <option value="Unknown">Unknown / Pending</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-battery">Battery Status</label>
+                                <select class="form-control" name="battery" id="edit-battery">
+                                    <option value="Included / Good">Included / Good</option>
+                                    <option value="Missing / Dead">Missing / Dead</option>
+                                    <option value="Pending">Pending / Unknown</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-battery_specs">Battery Health / Cycles</label>
+                                <input type="text" class="form-control" name="battery_specs" id="edit-battery_specs" placeholder="e.g. 88% Health / 140 Cycles">
+                            </div>
+                        </div>
+
+                        <div class="edit-grid-3" style="margin-top: 12px;">
+                            <div class="form-group">
+                                <label for="edit-os">Operating System</label>
+                                <input type="text" class="form-control" name="os" id="edit-os" list="edit-os-list" placeholder="e.g. Windows 11 Pro">
+                                <datalist id="edit-os-list">
+                                    <option value="Windows 11 Pro"><option value="Windows 10 Pro"><option value="Windows 11 Home">
+                                    <option value="macOS Sonoma"><option value="macOS Ventura"><option value="macOS Monterey">
+                                    <option value="ChromeOS"><option value="No OS">
+                                </datalist>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-gpu">Graphics (GPU)</label>
+                                <input type="text" class="form-control" name="gpu" id="edit-gpu" placeholder="e.g. Intel UHD / Retina">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-screen_res">Screen Resolution</label>
+                                <input type="text" class="form-control" name="screen_res" id="edit-screen_res" list="edit-screen-list" placeholder="e.g. 1920x1080 FHD">
+                                <datalist id="edit-screen-list">
+                                    <option value="1920x1080 FHD"><option value="1920x1080 FHD Touch"><option value="1366x768 HD">
+                                    <option value="2560x1600 Retina"><option value="2880x1800 Retina"><option value="3840x2160 4K">
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 12px;">
+                            <label>Cosmetic Grade</label>
+                            <div class="edit-quick-pills" id="edit-grade-pills" role="group" aria-label="Cosmetic Grade">
+                                <button type="button" class="edit-pill-btn" data-edit-grade="A">🟢 Grade A</button>
+                                <button type="button" class="edit-pill-btn" data-edit-grade="B">🔵 Grade B</button>
+                                <button type="button" class="edit-pill-btn" data-edit-grade="C">🟠 Grade C</button>
+                                <button type="button" class="edit-pill-btn" data-edit-grade="D">🔴 Grade D</button>
+                                <button type="button" class="edit-pill-btn" data-edit-grade="">None</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- SECTION 4: DELIVERY, SHELF & NOTES -->
+                    <section class="edit-section edit-sec-delivery">
+                        <div class="edit-section-head">
+                            <span>🚚 Delivery, Shelf &amp; Technical Notes</span>
+                        </div>
+
+                        <div class="edit-grid-3">
+                            <div class="form-group">
+                                <label for="edit-delivery_status">Delivery Status</label>
+                                <select class="form-control" name="delivery_status" id="edit-delivery_status" onchange="syncEditDeliveryLabel(this.value)">
+                                    <option value="Delivered to Shelf">📦 Delivered to Shelf</option>
+                                    <option value="Pending">⏳ Pending</option>
+                                    <option value="Delivered to Order">🚚 Delivered to Order</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-location">Shelf / Bin Location</label>
+                                <input type="text" class="form-control" name="location" id="edit-location" placeholder="e.g. WAREHOUSE / A-1">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-delivery_destination" id="edit-lbl-destination">Shelf Destination</label>
+                                <input type="text" class="form-control" name="delivery_destination" id="edit-delivery_destination" placeholder="e.g. WAREHOUSE / Order #1042">
+                            </div>
+                        </div>
+
+                        <div class="form-group full-width" style="margin-top: 12px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <label for="edit-notes" style="margin-bottom:0;">Technical Notes</label>
+                                <span id="edit-notes-word-badge" style="font-size:0.74rem; font-weight:800; color:#64748b;">0 / 3 words on label</span>
+                            </div>
+                            <input type="text" class="form-control" name="notes" id="edit-notes" placeholder="Optional short remarks (first 3 words print on 2×1 thermal label)" oninput="updateEditNotesCount()">
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- Sticky Footer -->
+                <div class="edit-log-footer">
+                    <div id="editFormMessage" class="edit-form-message"></div>
+                    <div class="edit-footer-actions">
+                        <button type="button" class="edit-btn-cancel" onclick="closeEditModal()">Cancel</button>
+                        <button type="submit" id="btnSaveEditLog" class="btn-submit edit-btn-save">💾 Save Changes</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -933,11 +1101,18 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                 const result = await response.json();
                 if (result.success && Array.isArray(result.catalog)) {
                     smartCatalog = result.catalog;
-                    const countBadge = document.getElementById('smartCatalogCountBadge');
-                    if (countBadge) {
-                        countBadge.textContent = `${smartCatalog.length} Smart Labels Ready`;
+                    const searchInput = document.getElementById('smart_label_search');
+                    if (searchInput && searchInput.value.trim()) {
+                        filterSmartLabels(searchInput.value);
+                    } else {
+                        const countBadge = document.getElementById('smartCatalogCountBadge');
+                        if (countBadge) {
+                            countBadge.textContent = `${smartCatalog.length} Smart Labels Ready`;
+                            countBadge.style.color = '#2563eb';
+                            countBadge.style.background = '#dbeafe';
+                        }
+                        renderSmartChips(smartCatalog);
                     }
-                    renderSmartChips(smartCatalog);
                 }
             } catch (err) {
                 console.error('Failed to load smart catalog', err);
@@ -954,19 +1129,148 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
             return { bg: '#f1f5f9', text: '#334155', border: '#94a3b8' };
         }
 
-        function renderSmartChips(list) {
+        // ── SMART LABELS MULTI-WORD SMART SEARCH & INDEXING ───────────────────
+        function buildSmartSearchIndex(item) {
+            const parts = [];
+
+            // 1. Identification (Raw ID and prefixed variants)
+            const id = String(item.id || '');
+            parts.push(id, `#${id}`, `label${id}`, `label ${id}`, `label#${id}`, `id${id}`, `id ${id}`);
+
+            // 2. Brand & Model
+            const brand = (item.brand || '').toLowerCase();
+            const model = (item.model || '').toLowerCase();
+            const series = (item.series || '').toLowerCase();
+            parts.push(brand, model, series);
+
+            // Series variations (stripping quotes, hyphens, and standardizing inch markers)
+            const cleanSeries = series.replace(/["'”]/g, ' ').replace(/[-_]/g, ' ');
+            parts.push(cleanSeries);
+            const inchMatch = series.match(/(\d+(?:\.\d+)?)["'”]/);
+            if (inchMatch) {
+                const inches = inchMatch[1];
+                parts.push(`${inches}in`, `${inches}inch`, `${inches}-inch`, `${inches} inch`, inches);
+            }
+
+            // 3. CPU Specs, Generation & Architecture
+            const cpuGen = (item.cpu_gen || '').toLowerCase();
+            const cpuSpecs = (item.cpu_specs || '').toLowerCase();
+            parts.push(cpuGen, cpuSpecs);
+            // e.g. i7-1165g7 -> i7 1165g7, 1165g7, i7
+            parts.push(cpuSpecs.replace(/[-_]/g, ' '));
+            const cpuDashSplit = cpuSpecs.split(/[-_]/);
+            if (cpuDashSplit.length > 1) {
+                cpuDashSplit.forEach(p => { if (p) parts.push(p); });
+            }
+            if (item.cpu_cores) parts.push(`${item.cpu_cores}cores`, `${item.cpu_cores}c`, `${item.cpu_cores} cores`);
+            if (item.cpu_speed) parts.push(`${item.cpu_speed}ghz`, `${item.cpu_speed} ghz`);
+
+            // 4. Memory (RAM)
+            const ram = (item.ram || '').toLowerCase();
+            parts.push(ram);
+            const ramNoSpaces = ram.replace(/\s+/g, '');
+            parts.push(ramNoSpaces);
+            const ramNums = ram.match(/\d+/g) || [];
+            ramNums.forEach(n => {
+                parts.push(n, `${n}g`, `${n}gb`, `${n} gb`, `${n}-gb`);
+            });
+
+            // 5. Storage (SSD / NVMe / HDD)
+            const storage = (item.storage || '').toLowerCase();
+            parts.push(storage);
+            const storageNoSpaces = storage.replace(/\s+/g, '');
+            parts.push(storageNoSpaces);
+            const storageNums = storage.match(/\d+/g) || [];
+            storageNums.forEach(n => {
+                parts.push(n, `${n}g`, `${n}gb`, `${n} gb`, `${n}ssd`, `${n} ssd`, `${n}tb`, `${n} tb`);
+            });
+            if (storage.includes('ssd')) parts.push('ssd');
+            if (storage.includes('nvme')) parts.push('nvme');
+            if (storage.includes('hdd')) parts.push('hdd');
+
+            // 6. Operating System
+            const os = (item.os_version || '').toLowerCase();
+            parts.push(os);
+            if (/windows\s*11/i.test(os) || /win\s*11/i.test(os)) {
+                parts.push('win11', 'win 11', 'w11', 'windows 11', 'windows11', 'win 11 pro');
+            }
+            if (/windows\s*10/i.test(os) || /win\s*10/i.test(os)) {
+                parts.push('win10', 'win 10', 'w10', 'windows 10', 'windows10', 'win 10 pro');
+            }
+            if (/mac|apple|sequoia|sonoma|ventura|monterey|big sur/i.test(os) || brand.includes('apple')) {
+                parts.push('mac', 'macos', 'apple', 'osx');
+            }
+            if (/linux|ubuntu/i.test(os)) {
+                parts.push('linux', 'ubuntu');
+            }
+
+            // 7. GPU, Screen Resolution, BIOS, Condition & Notes
+            if (item.gpu) parts.push(item.gpu.toLowerCase(), item.gpu.toLowerCase().replace(/[-_]/g, ' '));
+            if (item.screen_res) parts.push(item.screen_res.toLowerCase());
+            if (item.bios_state) parts.push(item.bios_state.toLowerCase());
+            if (item.description) parts.push(item.description.toLowerCase());
+            if (item.status) parts.push(item.status.toLowerCase());
+            if (item.work_notes) parts.push(item.work_notes.toLowerCase());
+            if (item.notes) parts.push(item.notes.toLowerCase());
+
+            // 8. Tracked Warehouse Locations
+            if (item.warehouse_location) parts.push(item.warehouse_location.toLowerCase());
+            if (Array.isArray(item.locations_list)) {
+                parts.push(item.locations_list.join(' ').toLowerCase());
+            }
+
+            return parts.join(' ').toLowerCase();
+        }
+
+        function getFilteredSmartCatalog(query = null) {
+            const raw = (query !== null ? query : (document.getElementById('smart_label_search')?.value || ''));
+            const q = raw.toLowerCase().trim();
+            if (!q) return smartCatalog;
+
+            const terms = q.split(/\s+/).filter(Boolean);
+            if (terms.length === 0) return smartCatalog;
+
+            return smartCatalog.filter(item => {
+                if (!item._searchIndex) {
+                    item._searchIndex = buildSmartSearchIndex(item);
+                }
+                const index = item._searchIndex;
+
+                for (let i = 0; i < terms.length; i++) {
+                    const term = terms[i];
+                    if (term.startsWith('#')) {
+                        const num = term.replace(/^#+/, '');
+                        if (num && (String(item.id) === num || index.includes(num))) {
+                            continue;
+                        }
+                    }
+                    if (!index.includes(term)) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+        function renderSmartChips(list = null) {
             const container = document.getElementById('smartChipsShelf');
             if (!container) return;
 
-            if (!list || list.length === 0) {
-                container.innerHTML = '<span style="color: #94a3b8; font-size: 0.82rem; font-style: italic; padding: 14px; text-align: center; display: block;">No matching smart labels found.</span>';
+            const targetList = (list !== null) ? list : getFilteredSmartCatalog();
+
+            if (!targetList || targetList.length === 0) {
+                const q = document.getElementById('smart_label_search')?.value?.trim();
+                const clearBtn = q 
+                    ? `<br><button type="button" onclick="clearSmartSearch()" style="margin-top: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">✕ Clear Search</button>` 
+                    : '';
+                container.innerHTML = `<div style="color: #94a3b8; font-size: 0.82rem; font-style: italic; padding: 14px 10px; text-align: center;">No matching smart labels found.${clearBtn}</div>`;
                 return;
             }
 
             const currentLabelId = parseInt(document.getElementById('intake_label_id')?.value, 10);
 
             let html = '';
-            list.forEach(item => {
+            targetList.forEach(item => {
                 const isActive = (currentLabelId === parseInt(item.id, 10));
                 const brandColors = getBrandColor(item.brand);
                 
@@ -1031,22 +1335,35 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
         }
 
         function filterSmartLabels(query) {
-            const q = query.toLowerCase().trim();
-            if (!q) {
-                renderSmartChips(smartCatalog);
-                return;
+            const filtered = getFilteredSmartCatalog(query);
+            const countBadge = document.getElementById('smartCatalogCountBadge');
+            const q = (query || '').trim();
+
+            if (countBadge) {
+                if (!q) {
+                    countBadge.textContent = `${smartCatalog.length} Smart Labels Ready`;
+                    countBadge.style.color = '#2563eb';
+                    countBadge.style.background = '#dbeafe';
+                } else {
+                    countBadge.textContent = `${filtered.length} of ${smartCatalog.length} Matching`;
+                    if (filtered.length > 0) {
+                        countBadge.style.color = '#065f46';
+                        countBadge.style.background = '#d1fae5';
+                    } else {
+                        countBadge.style.color = '#991b1b';
+                        countBadge.style.background = '#fee2e2';
+                    }
+                }
             }
-            const filtered = smartCatalog.filter(item => {
-                const text = `${item.id} ${item.brand} ${item.model} ${item.series || ''} ${item.cpu_specs || ''} ${item.ram || ''} ${item.storage || ''} ${item.warehouse_location || ''}`.toLowerCase();
-                return text.includes(q);
-            });
+
             renderSmartChips(filtered);
         }
 
         function clearSmartSearch() {
             const input = document.getElementById('smart_label_search');
             if (input) input.value = '';
-            renderSmartChips(smartCatalog);
+            filterSmartLabels('');
+            if (input) input.focus();
         }
 
         function selectSmartLabel(labelId) {
@@ -1069,7 +1386,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
             if (item.gpu) document.getElementById('intake_gpu').value = item.gpu;
             if (item.screen_res) document.getElementById('intake_screen_res').value = item.screen_res;
             if (item.os_version) document.getElementById('intake_os').value = item.os_version;
-            if (item.bios_state) document.getElementById('intake_bios_state').value = item.bios_state;
+            if (item.bios_state && !isBiosPickLocked()) document.getElementById('intake_bios_state').value = item.bios_state;
 
             // Set condition
             if (item.description === 'For Parts') {
@@ -1100,7 +1417,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
             renderLocationChips(item.locations_list);
 
             // Re-render chips to show active selection
-            renderSmartChips(smartCatalog);
+            renderSmartChips();
             updateLivePreview();
         }
 
@@ -1112,7 +1429,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
             const locBar = document.getElementById('smartLocationChips');
             if (locBar) locBar.style.display = 'none';
 
-            renderSmartChips(smartCatalog);
+            renderSmartChips();
             updateLivePreview();
         }
 
@@ -1214,7 +1531,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                 const locBar = document.getElementById('smartLocationChips');
                 if (locBar) locBar.style.display = 'none';
             }
-            renderSmartChips(smartCatalog);
+            renderSmartChips();
             updateLivePreview();
         }
 
@@ -1592,6 +1909,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
 
         // Keydown filter for Clock Frequency decimal input & Initial Catalog Fetch
         document.addEventListener('DOMContentLoaded', () => {
+            hydrateBiosPinState();
             fetchSmartCatalog();
             const speedDisplay = document.getElementById('intake_cpu_speed_display');
             if (speedDisplay) {
@@ -1716,7 +2034,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                         if (d.gpu) document.getElementById('intake_gpu').value = d.gpu;
                         if (d.screen_res) document.getElementById('intake_screen_res').value = d.screen_res;
                         if (d.os_version) document.getElementById('intake_os').value = d.os_version;
-                        if (d.bios_state) document.getElementById('intake_bios_state').value = d.bios_state;
+                        if (d.bios_state && !isBiosPickLocked()) document.getElementById('intake_bios_state').value = d.bios_state;
 
                         updateLivePreview();
                     } else {
@@ -1936,6 +2254,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                     location: document.getElementById('intake_location')?.value || '',
                     pin_location: document.getElementById('intake_pin_location')?.checked || false,
                     bios_state: document.getElementById('intake_bios_state')?.value || 'Unlocked',
+                    pin_bios: isBiosPickLocked(),
                     delivery_status: document.getElementById('intake_delivery_status')?.value || 'Delivered to Shelf',
                     delivery_destination: document.getElementById('intake_delivery_destination')?.value || '',
                     gpu: document.getElementById('intake_gpu')?.value || '',
@@ -2032,8 +2351,10 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                 if (pin) pin.checked = true;
             }
 
-            // Security & Delivery
-            if (document.getElementById('intake_bios_state')) document.getElementById('intake_bios_state').value = specs.bios_state || 'Unlocked';
+            // Security & Delivery (respect locked BIOS pick if pinned)
+            if (document.getElementById('intake_bios_state') && !isBiosPickLocked()) {
+                document.getElementById('intake_bios_state').value = specs.bios_state || 'Unlocked';
+            }
             if (document.getElementById('intake_delivery_status')) {
                 document.getElementById('intake_delivery_status').value = specs.delivery_status || 'Delivered to Shelf';
                 onDeliveryTargetChange(specs.delivery_status || 'Delivered to Shelf');
@@ -2092,16 +2413,91 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
             }
         }
 
+        // ── BIOS SECURITY LOCK PICK PERSISTENCE ───────────────────────────────
+        const BIOS_PIN_STORAGE_KEY = 'tech_intake_pin_bios';
+        const BIOS_VAL_STORAGE_KEY = 'tech_intake_pinned_bios_val';
+
+        function isBiosPickLocked() {
+            const cb = document.getElementById('intake_pin_bios');
+            return Boolean(cb && cb.checked);
+        }
+
+        function syncBiosPinVisuals() {
+            const cb = document.getElementById('intake_pin_bios');
+            const sel = document.getElementById('intake_bios_state');
+            const lbl = document.getElementById('intake_pin_bios_label');
+            const locked = Boolean(cb && cb.checked);
+            if (lbl) {
+                lbl.textContent = locked ? '🔒 Locked' : '📌 Lock Pick';
+            }
+            if (sel) {
+                sel.style.borderColor = locked ? '#2563eb' : '';
+                sel.style.backgroundColor = locked ? '#eff6ff' : '';
+                sel.style.boxShadow = locked ? '0 0 0 2px rgba(37, 99, 235, 0.14)' : '';
+            }
+        }
+
+        function onBiosPinChange() {
+            const cb = document.getElementById('intake_pin_bios');
+            const sel = document.getElementById('intake_bios_state');
+            const locked = Boolean(cb && cb.checked);
+            try {
+                localStorage.setItem(BIOS_PIN_STORAGE_KEY, locked ? '1' : '0');
+                if (locked && sel) {
+                    localStorage.setItem(BIOS_VAL_STORAGE_KEY, sel.value);
+                } else {
+                    localStorage.removeItem(BIOS_VAL_STORAGE_KEY);
+                }
+            } catch (_) {}
+            syncBiosPinVisuals();
+        }
+
+        function onBiosStateChange() {
+            const sel = document.getElementById('intake_bios_state');
+            if (isBiosPickLocked() && sel) {
+                try {
+                    localStorage.setItem(BIOS_VAL_STORAGE_KEY, sel.value);
+                } catch (_) {}
+            }
+        }
+
+        function hydrateBiosPinState() {
+            const cb = document.getElementById('intake_pin_bios');
+            const sel = document.getElementById('intake_bios_state');
+            if (!cb || !sel) return;
+            try {
+                const isPinned = localStorage.getItem(BIOS_PIN_STORAGE_KEY) === '1';
+                const savedVal = localStorage.getItem(BIOS_VAL_STORAGE_KEY);
+                cb.checked = isPinned;
+                if (isPinned && savedVal) {
+                    const hasOption = Array.from(sel.options).some(o => o.value === savedVal);
+                    if (hasOption) sel.value = savedVal;
+                }
+            } catch (_) {}
+            syncBiosPinVisuals();
+        }
+
         function resetIntakeForm() {
             const form = document.getElementById('techIntakeForm');
             const pinLoc = document.getElementById('intake_pin_location');
             const savedLoc = pinLoc && pinLoc.checked ? document.getElementById('intake_location').value : '';
+            const pinBios = document.getElementById('intake_pin_bios');
+            const biosSelect = document.getElementById('intake_bios_state');
+            const isBiosLocked = (pinBios && pinBios.checked) || (function() { try { return localStorage.getItem(BIOS_PIN_STORAGE_KEY) === '1'; } catch (_) { return false; } })();
+            const savedBiosVal = isBiosLocked
+                ? ((pinBios && pinBios.checked && biosSelect) ? biosSelect.value : (function() { try { return localStorage.getItem(BIOS_VAL_STORAGE_KEY) || 'Unlocked'; } catch (_) { return 'Unlocked'; } })())
+                : '';
 
             form.reset();
             if (pinLoc && pinLoc.checked) {
                 document.getElementById('intake_location').value = savedLoc;
                 pinLoc.checked = true;
             }
+            if (isBiosLocked && pinBios && biosSelect) {
+                pinBios.checked = true;
+                if (savedBiosVal) biosSelect.value = savedBiosVal;
+            }
+            syncBiosPinVisuals();
 
             // Ensure complete blank slate across all fields
             if (document.getElementById('intake_model')) document.getElementById('intake_model').value = '';
@@ -2521,6 +2917,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
             fetchLogs();
         }
 
+        let logsFetchController = null;
         async function fetchLogs(highlightId = null) {
             const tbody = document.getElementById('logsTableBody');
             const start = document.getElementById('start_date').value;
@@ -2538,8 +2935,13 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                 url += `&tech_id=${encodeURIComponent(techSelect.value)}`;
             }
 
+            if (logsFetchController) {
+                try { logsFetchController.abort(); } catch (_) {}
+            }
+            logsFetchController = new AbortController();
+
             try {
-                const response = await fetch(url);
+                const response = await fetch(url, { signal: logsFetchController.signal });
                 const result = await response.json();
 
                 if (result.success) {
@@ -2663,48 +3065,248 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                     tbody.innerHTML = html;
                 }
             } catch (err) {
+                if (err && err.name === 'AbortError') return;
                 tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #ef4444;">Failed to load logs.</td></tr>';
             }
         }
 
-        // ── 8. EDIT MODAL LOGIC ──────────────────────────────────────────────
+        // ── 8. EDIT MODAL LOGIC (ACCURATE FULL-SPEC TECHNICAL EDITOR) ─────────
+        function ensureSelectHasValue(selectEl, val) {
+            if (!selectEl) return;
+            const v = String(val || '').trim();
+            if (!v) return;
+            const exists = Array.from(selectEl.options).some(o => o.value.toLowerCase() === v.toLowerCase());
+            if (!exists) {
+                const opt = document.createElement('option');
+                opt.value = v;
+                opt.textContent = v;
+                opt.dataset.dynamicLegacy = '1';
+                selectEl.appendChild(opt);
+            }
+            const matched = Array.from(selectEl.options).find(o => o.value.toLowerCase() === v.toLowerCase());
+            if (matched) selectEl.value = matched.value;
+        }
+
+        function parseLegacyCpu(log) {
+            let specs = (log.cpu_specs || '').trim();
+            let gen = (log.cpu_gen || '').trim();
+            const raw = (log.cpu || '').trim();
+
+            if (!specs && !gen && raw) {
+                const parenMatch = raw.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+                if (parenMatch) {
+                    specs = parenMatch[1].trim();
+                    gen = parenMatch[2].trim();
+                } else {
+                    specs = raw;
+                }
+            }
+            return { specs, gen };
+        }
+
+        function updateEditCpuPreview() {
+            const specs = (document.getElementById('edit-cpu_specs')?.value || '').trim();
+            const gen = (document.getElementById('edit-cpu_gen')?.value || '').trim();
+            const composed = (specs + (gen ? ` (${gen})` : '')).trim();
+            const hiddenCpu = document.getElementById('edit-cpu');
+            if (hiddenCpu) hiddenCpu.value = composed;
+            const preview = document.getElementById('edit-cpu-preview');
+            if (preview) preview.textContent = composed ? `CPU: ${composed}` : 'CPU: —';
+        }
+
+        function syncEditStatusBadge(status) {
+            const badge = document.getElementById('edit-badge-status');
+            if (!badge) return;
+            const isBad = String(status || '').toLowerCase() === 'bad';
+            badge.textContent = isBad ? 'BAD' : 'GOOD';
+            badge.className = 'edit-meta-pill ' + (isBad ? 'edit-pill-bad' : 'edit-pill-good');
+        }
+
+        function syncEditBrandPills() {
+            const val = (document.getElementById('edit-make')?.value || '').trim().toLowerCase();
+            document.querySelectorAll('#edit-brand-pills .edit-pill-btn').forEach(btn => {
+                btn.classList.toggle('active', (btn.dataset.editBrand || '').toLowerCase() === val);
+            });
+        }
+
+        function syncEditSpecPills(field) {
+            const val = (document.getElementById(`edit-${field}`)?.value || '').trim().toLowerCase();
+            const attr = field === 'ram' ? 'editRam' : 'editStorage';
+            document.querySelectorAll(`#edit-${field}-pills .edit-pill-btn`).forEach(btn => {
+                btn.classList.toggle('active', (btn.dataset[attr] || '').toLowerCase() === val);
+            });
+        }
+
+        function setEditGrade(grade) {
+            const hidden = document.getElementById('edit-cosmetic_grade');
+            if (hidden) hidden.value = grade;
+            document.querySelectorAll('#edit-grade-pills .edit-pill-btn').forEach(btn => {
+                btn.classList.toggle('active', (btn.dataset.editGrade || '').toLowerCase() === String(grade || '').toLowerCase());
+            });
+        }
+
+        function syncEditDeliveryLabel(status) {
+            const lbl = document.getElementById('edit-lbl-destination');
+            if (!lbl) return;
+            if (status === 'Delivered to Order') {
+                lbl.textContent = 'Order # / Buyer';
+            } else if (status === 'Delivered to Shelf') {
+                lbl.textContent = 'Shelf Destination';
+            } else {
+                lbl.textContent = 'Delivery Destination';
+            }
+        }
+
+        function updateEditNotesCount() {
+            const inp = document.getElementById('edit-notes');
+            const badge = document.getElementById('edit-notes-word-badge');
+            if (!inp || !badge) return;
+            const words = inp.value.trim().split(/\s+/).filter(Boolean);
+            badge.textContent = `${words.length} / 3 words on label`;
+            badge.style.color = words.length > 3 ? '#d97706' : '#64748b';
+        }
+
+        // Wire quick-pick pills inside Edit Modal once
+        document.getElementById('edit-brand-pills')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-edit-brand]');
+            if (!btn) return;
+            document.getElementById('edit-make').value = btn.dataset.editBrand;
+            syncEditBrandPills();
+        });
+        document.getElementById('edit-ram-pills')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-edit-ram]');
+            if (!btn) return;
+            document.getElementById('edit-ram').value = btn.dataset.editRam;
+            syncEditSpecPills('ram');
+        });
+        document.getElementById('edit-storage-pills')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-edit-storage]');
+            if (!btn) return;
+            document.getElementById('edit-storage').value = btn.dataset.editStorage;
+            syncEditSpecPills('storage');
+        });
+        document.getElementById('edit-grade-pills')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-edit-grade]');
+            if (!btn) return;
+            setEditGrade(btn.dataset.editGrade);
+        });
+
         function openEditModal(log) {
+            // Remove any prior dynamically injected legacy options
+            document.querySelectorAll('#editModal option[data-dynamic-legacy="1"]').forEach(o => o.remove());
+
             document.getElementById('edit-id').value = log.id;
             document.getElementById('edit-qty').value = log.qty || 1;
             document.getElementById('edit-make').value = log.make || '';
             document.getElementById('edit-model').value = log.model || '';
             document.getElementById('edit-series').value = log.series || '';
             document.getElementById('edit-serial_number').value = log.serial_number || '';
-            document.getElementById('edit-cpu').value = log.cpu || '';
+            document.getElementById('edit-batch_number').value = log.batch_number || '';
+
+            // Header context badges
+            const idBadge = document.getElementById('edit-badge-id');
+            if (idBadge) idBadge.textContent = `#${log.id}`;
+            syncEditStatusBadge(log.status || 'Good');
+            const statusSelect = document.getElementById('edit-status');
+            if (statusSelect) statusSelect.value = (log.status === 'Bad') ? 'Bad' : 'Good';
+
+            const lblBadge = document.getElementById('edit-badge-label');
+            if (lblBadge) {
+                if (log.label_id) {
+                    lblBadge.href = `../../labels/labels.php?search=${encodeURIComponent(log.label_id)}`;
+                    lblBadge.textContent = `🏷️ Label #${log.label_id} ↗`;
+                    lblBadge.style.display = 'inline-flex';
+                } else {
+                    lblBadge.style.display = 'none';
+                }
+            }
+            const techBadge = document.getElementById('edit-badge-tech');
+            if (techBadge) {
+                if (log.tech_id) {
+                    techBadge.textContent = `👤 ${log.tech_id}`;
+                    techBadge.style.display = 'inline-flex';
+                } else {
+                    techBadge.style.display = 'none';
+                }
+            }
+
+            // Accurate CPU fields (auto-parses legacy combined cpu strings if split columns were empty)
+            const parsedCpu = parseLegacyCpu(log);
+            document.getElementById('edit-cpu_specs').value = parsedCpu.specs;
+            document.getElementById('edit-cpu_gen').value = parsedCpu.gen;
+            document.getElementById('edit-cpu_cores').value = log.cpu_cores || '';
+            document.getElementById('edit-cpu_speed').value = log.cpu_speed || '';
+            updateEditCpuPreview();
+
+            // Memory & Storage
             document.getElementById('edit-ram').value = log.ram || '';
             document.getElementById('edit-storage').value = log.storage || '';
-            document.getElementById('edit-location').value = log.location || '';
-            document.getElementById('edit-delivery_status').value = log.delivery_status || 'Pending';
-            document.getElementById('edit-delivery_destination').value = log.delivery_destination || '';
-            document.getElementById('edit-batch_number').value = log.batch_number || '';
-            document.getElementById('edit-gpu').value = log.gpu || '';
-            document.getElementById('edit-battery').value = log.battery || '';
-            document.getElementById('edit-bios_state').value = log.bios_state || '';
+            syncEditBrandPills();
+            syncEditSpecPills('ram');
+            syncEditSpecPills('storage');
+
+            // Diagnostics, Security & Grade
+            ensureSelectHasValue(document.getElementById('edit-bios_state'), log.bios_state || 'Unlocked');
+            ensureSelectHasValue(document.getElementById('edit-battery'), log.battery || 'Included / Good');
+            document.getElementById('edit-battery_specs').value = log.battery_specs || '';
             document.getElementById('edit-os').value = log.os || '';
+            document.getElementById('edit-gpu').value = log.gpu || '';
+            document.getElementById('edit-screen_res').value = log.screen_res || '';
+            setEditGrade(log.cosmetic_grade || '');
+
+            // Delivery, Shelf & Notes
+            const delStat = log.delivery_status || 'Delivered to Shelf';
+            ensureSelectHasValue(document.getElementById('edit-delivery_status'), delStat);
+            syncEditDeliveryLabel(delStat);
+            document.getElementById('edit-location').value = log.location || '';
+            document.getElementById('edit-delivery_destination').value = log.delivery_destination || '';
             document.getElementById('edit-notes').value = log.notes || '';
+            updateEditNotesCount();
 
             document.getElementById('editFormMessage').textContent = '';
             document.getElementById('editModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+
+            setTimeout(() => {
+                const modelIn = document.getElementById('edit-model');
+                if (modelIn) modelIn.focus();
+            }, 40);
         }
 
         function closeEditModal() {
-            document.getElementById('editModal').style.display = 'none';
+            const modal = document.getElementById('editModal');
+            if (modal) modal.style.display = 'none';
+            const intakeModal = document.getElementById('techIntakeModal');
+            if (!intakeModal || intakeModal.style.display === 'none') {
+                document.body.style.overflow = '';
+            }
         }
+
+        // Keyboard ergonomics inside Edit Modal (Esc to close, Ctrl+Enter to save)
+        document.addEventListener('keydown', (e) => {
+            const modal = document.getElementById('editModal');
+            if (!modal || modal.style.display !== 'flex') return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closeEditModal();
+            } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                const form = document.getElementById('editForm');
+                if (form) form.requestSubmit();
+            }
+        });
 
         let isSavingEdit = false;
         document.getElementById('editForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (isSavingEdit) return;
 
+            updateEditCpuPreview();
+
             const btn = document.getElementById('btnSaveEditLog') || e.target.querySelector('button[type="submit"]');
-            const originalHtml = btn ? btn.innerHTML : 'Save Changes';
+            const originalHtml = btn ? btn.innerHTML : '💾 Save Changes';
             const msg = document.getElementById('editFormMessage');
-            msg.textContent = 'Saving...';
+            msg.textContent = 'Saving changes...';
             msg.style.color = '#2563eb';
 
             isSavingEdit = true;
@@ -2713,6 +3315,7 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                 btn.innerHTML = '<span class="spinner-inline"></span> Saving...';
             }
 
+            const editedId = document.getElementById('edit-id')?.value || null;
             const formData = new FormData(e.target);
             try {
                 const response = await fetch('../api/request_actions.php', {
@@ -2722,14 +3325,17 @@ $selected_tech = htmlspecialchars($_GET['tech_id'] ?? '');
                 const result = await response.json();
 
                 if (result.success) {
-                    msg.textContent = '✅ Log updated successfully!';
+                    if (window.TechWorkbench && window.TechWorkbench.Audio) {
+                        window.TechWorkbench.Audio.playSuccess();
+                    }
+                    msg.textContent = '✅ Log & linked label updated!';
                     msg.style.color = '#15803d';
                     setTimeout(() => {
                         closeEditModal();
-                        fetchLogs();
-                    }, 800);
+                        fetchLogs(editedId);
+                    }, 450);
                 } else {
-                    msg.textContent = '❌ Error: ' + result.error;
+                    msg.textContent = '❌ Error: ' + (result.error || 'Could not update log.');
                     msg.style.color = '#b91c1c';
                 }
             } catch (err) {

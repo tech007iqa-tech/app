@@ -200,20 +200,33 @@
 }
 
 /* Fluid Column Proportions for Demand Velocity */
-#table-velocity th:nth-child(1), #table-velocity td:nth-child(1) { width: 75px; white-space: nowrap; }
-#table-velocity th:nth-child(2), #table-velocity td:nth-child(2) { width: 110px; white-space: nowrap; }
-#table-velocity th:nth-child(3), #table-velocity td:nth-child(3) { width: 140px; white-space: nowrap; }
-#table-velocity th:nth-child(4), #table-velocity td:nth-child(4) { width: 115px; white-space: nowrap; }
-#table-velocity th:nth-child(5), #table-velocity td:nth-child(5) { min-width: 250px; }
-#table-velocity th:nth-child(6), #table-velocity td:nth-child(6) { width: 135px; white-space: nowrap; }
-#table-velocity th:nth-child(7), #table-velocity td:nth-child(7) { width: 115px; white-space: nowrap; text-align: center; }
+#table-velocity th:nth-child(1), #table-velocity td:nth-child(1) { width: 90px; white-space: nowrap; }
+#table-velocity th:nth-child(2), #table-velocity td:nth-child(2) { width: 75px; white-space: nowrap; }
+#table-velocity th:nth-child(3), #table-velocity td:nth-child(3) { width: 115px; white-space: nowrap; }
+#table-velocity th:nth-child(4), #table-velocity td:nth-child(4) { width: 110px; white-space: nowrap; }
+#table-velocity th:nth-child(5), #table-velocity td:nth-child(5) { width: 140px; white-space: nowrap; }
+#table-velocity th:nth-child(6), #table-velocity td:nth-child(6) { min-width: 250px; }
+#table-velocity th:nth-child(7), #table-velocity td:nth-child(7) { width: 135px; white-space: nowrap; }
+#table-velocity th:nth-child(8), #table-velocity td:nth-child(8) { width: 115px; white-space: nowrap; text-align: center; }
+
+#table-velocity td.date-col {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
 
 /* High-Performance Instant Search State for Demand Velocity Table */
+#table-velocity .date-col {
+    display: none !important;
+}
 #table-velocity .buyer-header,
 #table-velocity .buyer-cell,
 #table-velocity .order-header,
 #table-velocity .order-cell {
     display: none;
+}
+#table-velocity.table-search-active .date-col {
+    display: table-cell !important;
 }
 #table-velocity.table-search-active .rank-header,
 #table-velocity.table-search-active .rank-cell,
@@ -227,13 +240,13 @@
 #table-velocity.table-search-active .order-cell {
     display: block !important;
 }
-#table-velocity.table-search-active th:nth-child(1),
-#table-velocity.table-search-active td:nth-child(1) {
+#table-velocity.table-search-active th:nth-child(2),
+#table-velocity.table-search-active td:nth-child(2) {
     width: 140px;
 }
-#table-velocity.table-search-active th:nth-child(6),
-#table-velocity.table-search-active td:nth-child(6) {
-    min-width: 180px;
+#table-velocity.table-search-active th:nth-child(7),
+#table-velocity.table-search-active td:nth-child(7) {
+    min-width: 150px;
 }
 
 /* Sorting indicators */

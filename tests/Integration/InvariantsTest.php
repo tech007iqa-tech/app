@@ -74,6 +74,21 @@ TestRunner::suite('System Invariants & Security Guardrails (GEMINI.md)', functio
         Assert::true($posAvg < $posDetails, 'Avg Price column must be rendered before Details column');
     });
 
+    TestRunner::test('Trends Velocity exact pricing invariant: groups by customer, item, and whole-dollar unit price without averaging', function() {
+        $dataFile = __DIR__ . '/../../orders/pages/partials/trends_data.php';
+        Assert::true(file_exists($dataFile), 'trends_data.php must exist');
+        $php = file_get_contents($dataFile);
+
+        $velocityStart = strpos($php, '$velocity = Database::queryIntegrated');
+        $velocityEnd = strpos($php, '// 2. Fetch Pricing Trends', $velocityStart);
+        Assert::true($velocityStart !== false && $velocityEnd !== false, 'Velocity query block must exist in trends_data.php');
+        $velocityBlock = substr($php, $velocityStart, $velocityEnd - $velocityStart);
+
+        Assert::false(stripos($velocityBlock, 'AVG(items.unit_price)') !== false, 'Velocity query must not average unit_price');
+        Assert::true(stripos($velocityBlock, 'ROUND(items.unit_price, 0)') !== false, 'Velocity query must group by whole-dollar ROUND(items.unit_price, 0)');
+        Assert::true(stripos($velocityBlock, 'COALESCE(items.customer_id, orders.customer_id)') !== false, 'Velocity query must split rows by customer');
+    });
+
     TestRunner::test('Audit logging invariant: log_audit_event records structured mutation events into audit.sqlite', function() {
         $pdoAudit = Database::audit();
         $testAction = 'HEALTH_CHECK_TEST_' . time();

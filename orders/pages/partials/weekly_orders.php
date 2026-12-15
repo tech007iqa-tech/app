@@ -1,7 +1,7 @@
 <?php
 /**
  * Weekly Orders & Sales Summary Partial
- * Generates week-by-week aggregated unit counts and gross amounts for reporting.
+ * Generates week-by-week aggregated unit counts and gross amounts for paid orders.
  */
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -30,6 +30,7 @@ try {
             FROM orders o
             LEFT JOIN customers_db.customers c ON o.customer_id = c.customer_id
             LEFT JOIN items i ON o.order_id = i.order_id
+            WHERE LOWER(o.status) = 'paid'
             GROUP BY o.order_id
             ORDER BY o.created_at DESC
         ";
@@ -48,6 +49,7 @@ try {
                 COUNT(i.id) as item_lines
             FROM orders o
             LEFT JOIN items i ON o.order_id = i.order_id
+            WHERE LOWER(o.status) = 'paid'
             GROUP BY o.order_id
             ORDER BY o.created_at DESC
         ";
@@ -305,7 +307,7 @@ try {
     <div class="weekly-spreadsheet-container" id="spreadsheetReportBox">
         <div class="spreadsheet-header-banner">
             <div class="spreadsheet-banner-left">
-                <span class="spreadsheet-badge">WEEKLY ORDERS REPORT</span>
+                <span class="spreadsheet-badge">WEEKLY PAID ORDERS REPORT</span>
                 <h2 class="spreadsheet-title" id="weeklyReportTitle"><?= htmlspecialchars($active_week['label_month']) ?></h2>
                 <span class="spreadsheet-year"><?= htmlspecialchars($active_week['year']) ?></span>
             </div>
@@ -467,7 +469,7 @@ try {
                     📦 Batches in <?= htmlspecialchars($active_week['label']) ?>
                 </h3>
                 <p style="font-size: 0.85rem; color: #64748b; margin: 4px 0 0 0;">
-                    Detailed order batches and accounts fulfilling during this period.
+                    Detailed paid order batches and accounts fulfilling during this period.
                 </p>
             </div>
             <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-main);">
@@ -557,7 +559,7 @@ try {
             </div>
         <?php else: ?>
             <div style="padding: 40px; text-align: center; color: #94a3b8; font-weight: 600;">
-                No batches were recorded during this week.
+                No paid batches were recorded during this week.
             </div>
         <?php endif; ?>
     </div>

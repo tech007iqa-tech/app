@@ -17,6 +17,7 @@
     --store-accent: #10b981;        /* Emerald / Commerce */
     --labels-accent: #f43f5e;       /* Rose / Intake & Labels */
     --marketing-accent: #a855f7;    /* Violet / Growth */
+    --pricing-accent: #14b8a6;      /* Teal / B2B Pricing */
 
     --text-main: #f8fafc;
     --text-muted: #94a3b8;
@@ -320,22 +321,15 @@ body {
     margin: 0 auto;
 }
 
-/* 5-Card Module Grid */
+/* 6-Card Module Grid */
 .module-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 26px;
     width: 100%;
     margin-bottom: 50px;
     animation: fadeInUp 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-/* Desktop Grid Placement: 3 on Top Row, 2 Centered on Bottom Row */
-.module-card:nth-child(1) { grid-column: span 2; }
-.module-card:nth-child(2) { grid-column: span 2; }
-.module-card:nth-child(3) { grid-column: span 2; }
-.module-card:nth-child(4) { grid-column: 2 / span 2; }
-.module-card:nth-child(5) { grid-column: 4 / span 2; }
 
 /* Module Card Architecture */
 .module-card {
@@ -422,6 +416,10 @@ body {
         border-color: rgba(168, 85, 247, 0.45);
         box-shadow: 0 20px 45px -10px rgba(168, 85, 247, 0.25);
     }
+    .module-card.theme-pricing:hover {
+        border-color: rgba(20, 184, 166, 0.45);
+        box-shadow: 0 20px 45px -10px rgba(20, 184, 166, 0.25);
+    }
 
     .module-card:hover .module-launch-link {
         color: #ffffff;
@@ -501,6 +499,13 @@ body {
 }
 .theme-marketing .corner-glow { background: var(--marketing-accent); }
 
+.theme-pricing .icon-box {
+    background: linear-gradient(135deg, rgba(20, 184, 166, 0.25) 0%, rgba(13, 148, 136, 0.15) 100%);
+    border: 1px solid rgba(20, 184, 166, 0.4);
+    color: var(--pricing-accent);
+}
+.theme-pricing .corner-glow { background: var(--pricing-accent); }
+
 /* Card Status Badges */
 .card-status-badge {
     display: inline-flex;
@@ -555,6 +560,13 @@ body {
     border: 1px solid rgba(168, 85, 247, 0.35);
 }
 .badge-marketing .status-dot { background: #c084fc; box-shadow: 0 0 6px #c084fc; }
+
+.badge-pricing {
+    background: rgba(20, 184, 166, 0.12);
+    color: #2dd4bf;
+    border: 1px solid rgba(20, 184, 166, 0.35);
+}
+.badge-pricing .status-dot { background: #2dd4bf; box-shadow: 0 0 6px #2dd4bf; }
 
 /* Card Typography */
 .module-card h2 {
@@ -744,18 +756,6 @@ body {
         grid-template-columns: repeat(2, 1fr);
         gap: 22px;
     }
-    .module-card:nth-child(1),
-    .module-card:nth-child(2),
-    .module-card:nth-child(3),
-    .module-card:nth-child(4) {
-        grid-column: span 1;
-    }
-    .module-card:nth-child(5) {
-        grid-column: span 2;
-        max-width: 580px;
-        margin: 0 auto;
-        width: 100%;
-    }
     .portal-header {
         margin-top: 15px;
         margin-bottom: 35px;
@@ -793,11 +793,6 @@ body {
         grid-template-columns: 1fr;
         gap: 18px;
         margin-bottom: 35px;
-    }
-
-    .module-card:nth-child(5) {
-        grid-column: span 1;
-        max-width: 100%;
     }
 
     .module-card {

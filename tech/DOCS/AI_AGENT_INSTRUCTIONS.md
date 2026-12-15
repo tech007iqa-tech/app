@@ -20,7 +20,7 @@ The `/tech` module serves as the primary operational workbench for warehouse har
 ## ⚠️ Non-Negotiable Core Rules & Constraints
 
 ### 1. Strict Zero-Dependency Policy
-- **Languages**: **Vanilla PHP 8.1+**, **Vanilla JavaScript (ES6+)**, and **Vanilla CSS3**.
+- **Languages**: **Vanilla PHP 8.0+** (XAMPP runs **PHP 8.0.30** — never use unguarded PHP 8.1+ syntax/functions like `array_is_list()`, `enum`, or `readonly`), **Vanilla JavaScript (ES6+)**, and **Vanilla CSS3**.
 - **Prohibited**: NEVER introduce Node.js build steps, `npm`/`yarn` packages, Vite/Webpack bundlers, Composer packages, or external PHP composer dependencies.
 - **Label Generation**: NEVER use `ZipArchive` or third-party PDF generators for label generation. Always use Flat XML (`.fodt`) templates and XML string construction.
 
@@ -37,6 +37,8 @@ The `/tech` module serves as the primary operational workbench for warehouse har
 
 ### 4. Cross-Module Harmony
 - **UI Design System**: Do NOT duplicate core stylesheets. Import `../../orders/assets/styles/components.css` and `../../orders/assets/styles/style.css`.
+- **Neutralizing Legacy `style.css` Flicker**: Because `orders/assets/styles/style.css` applies global `th { display: none }`, `tr:hover td { transform: scale(1.01) }`, `input:focus { transform: translateY(-1px) }`, and filled-input checkmark SVGs (`animation: inputSuccessPop; padding-right: 44px`), `tech/assets/styles/logs.css` explicitly overrides these for `.log-table-container` and `#editModal`, enforces `html { scrollbar-gutter: stable }`, avoids `backdrop-filter: blur()` paired with continuous animations on full-screen modals, and uses `AbortController` in `fetchLogs()`. Preserve these guards when adding new tables or modals.
+- **BIOS Lock Pick & Full-Spec Edit Parity**: In `pages/logs.php`, `📌 Lock Pick` (`#intake_pin_bios`) persists the chosen `BIOS Security Lock` in `localStorage` across resets, modal reopens, Smart Label clicks, and barcode autofill. The structured 4-section `Edit Log Entry` modal (`api/request_actions.php`) MUST keep split CPU fields (`cpu_specs`, `cpu_gen`, `cpu_cores`, `cpu_speed`, composed `cpu`), `screen_res`, `battery_specs`, `cosmetic_grade`, and `ready_for_warehouse` in sync across `tech.db` (`logs`) and `labels.db` (`items`).
 - **Touch-First Accessibility**: All buttons, inputs, and clickable chips must maintain a minimum touch target of **48x48px** for warehouse touch monitors and rugged handheld tablets.
 - **No Hover-Only Actions**: Essential controls must remain accessible without requiring hover states.
 

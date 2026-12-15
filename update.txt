@@ -23,3 +23,17 @@ I mean, I need a reliable solution; I make too many mistakes while attempting to
 
 Update the 404 page and implement it thoughout the whole entire system, once marketing is on ver 1.0. It currently lives inside the labels directory.
 
+---------------------------------------
+
+app/  When Users Log in bring them back to the same location. The default sends them to the /orders dashboard.
+
+
+---------------------ADD ------------------
+
+/app/orders/index.php?view=trends I need a row for each actual Price. I cannot have Agerage Pricing, we found out that we need acurate Pricing on past orders.
+The system should only combine if the Prices Match. Please ask me questions, so I know I understand the request I am asking. 
+
+---------------------------------------
+
+
+

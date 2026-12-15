@@ -41,8 +41,10 @@ function openOrderPreviewModal(event, orderId) {
 
     const orderIdEl = document.getElementById('preview-order-id');
     const companyNameEl = document.getElementById('preview-company-name');
+    const headerTotalEl = document.getElementById('preview-header-total');
     if (orderIdEl) orderIdEl.innerText = orderId;
     if (companyNameEl) companyNameEl.innerText = 'Loading...';
+    if (headerTotalEl) headerTotalEl.innerText = '';
 
     if (loading) loading.style.display = 'flex';
     if (error) error.style.display = 'none';
@@ -186,6 +188,7 @@ function openOrderPreviewModal(event, orderId) {
                     <td style="padding: 15px 0; text-align: right; font-size: 1rem; color: var(--accent-color);">$${grandTotal.toFixed(2)}</td>
                 `;
                 list.appendChild(totalTr);
+                if (headerTotalEl) headerTotalEl.innerText = `$${grandTotal.toFixed(2)}`;
             }
 
             if (loading) loading.style.display = 'none';

@@ -479,6 +479,7 @@ $page_content = ob_get_clean();
         <script src="assets/js/warehouse/warehouse_bulk.js?v=<?= filemtime('assets/js/warehouse/warehouse_bulk.js') ?>" defer></script>
         <script src="assets/js/warehouse/warehouse_modals.js?v=<?= filemtime('assets/js/warehouse/warehouse_modals.js') ?>" defer></script>
         <script src="assets/js/warehouse/warehouse_inventory.js?v=<?= filemtime('assets/js/warehouse/warehouse_inventory.js') ?>" defer></script>
+        <script src="assets/js/warehouse/warehouse_smart_finder.js?v=<?= filemtime('assets/js/warehouse/warehouse_smart_finder.js') ?>" defer></script>
         <script src="assets/js/warehouse.js?v=<?= filemtime('assets/js/warehouse.js') ?>" defer></script>
     <?php elseif ($active_key === 'import_warehouse'): ?>
         <script src="assets/js/import_warehouse.js?v=<?= filemtime('assets/js/import_warehouse.js') ?>" defer></script>

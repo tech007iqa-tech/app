@@ -1,4 +1,20 @@
 /* tech/assets/styles/logs.css */
+/* Prevent horizontal scrollbar jump when opening/closing modals */
+html {
+    scrollbar-gutter: stable;
+}
+
+/* Neutralize global style.css flicker triggers (input:focus translateY, inputSuccessPop, tr:hover scale) */
+body input:focus,
+body select:focus,
+body textarea:focus {
+    transform: none !important;
+}
+
+body input:not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not(:placeholder-shown) {
+    animation: none !important;
+}
+
 .form-card {
     background: white;
     border-radius: 16px;
@@ -95,21 +111,38 @@
     border-radius: 12px;
     border: 1px solid #e2e8f0;
 }
-table {
+.log-table-container table {
     width: 100%;
     border-collapse: collapse;
+    border-spacing: 0;
+    margin-top: 0;
     font-size: 0.85rem;
 }
-th, td {
+.log-table-container th,
+.log-table-container td {
     padding: 12px;
     text-align: left;
+    border: none;
     border-bottom: 1px solid #e2e8f0;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    transition: background-color 0.12s ease !important;
 }
-th {
+.log-table-container th {
+    display: table-cell !important;
     background: #f8fafc;
-    font-weight: 700;
+    font-weight: 800;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
     color: #475569;
     text-transform: uppercase;
+}
+.log-table-container tbody tr:hover td {
+    background-color: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+    box-shadow: none !important;
+    transform: none !important;
 }
 .badge {
     padding: 4px 8px;
@@ -136,8 +169,7 @@ details[open] .toggle-icon {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(15, 23, 42, 0.75);
-    backdrop-filter: blur(6px);
+    background: rgba(15, 23, 42, 0.72);
     z-index: 9999;
     align-items: center;
     justify-content: center;
@@ -315,8 +347,7 @@ details[open] .toggle-icon {
 .preset-pill-card:hover {
     background: #ffffff;
     border-color: #2563eb;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
-    transform: translateY(-2px);
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.12);
 }
 
 .preset-card-title {
@@ -982,8 +1013,7 @@ details[open] .toggle-icon {
 .smart-label-chip:hover {
     border-color: #93c5fd;
     background: #f8fafc;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
-    transform: translateY(-2px);
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.12);
 }
 
 .smart-label-chip.active {
@@ -1215,7 +1245,6 @@ details[open] .toggle-icon {
 
 .btn-cute-reuse .cute-sparkle {
     font-size: 0.95rem;
-    animation: sparkle-wiggle 2s ease-in-out infinite;
     display: inline-block;
 }
 
@@ -1270,3 +1299,390 @@ details[open] .toggle-icon {
 
 
 
+
+
+/* ==========================================================================
+   UPGRADED EDIT LOG ENTRY MODAL (Structured Technical Editor)
+   ========================================================================== */
+
+.edit-log-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10002;
+    background: rgba(15, 23, 42, 0.68);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+}
+
+.edit-log-dialog {
+    background: #ffffff;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 860px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 25px 60px -12px rgba(15, 23, 42, 0.35);
+    animation: editModalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes editModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.edit-log-header {
+    padding: 16px 22px;
+    border-bottom: 1px solid #e2e8f0;
+    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.edit-log-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.edit-log-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #4f46e5, #2563eb);
+    color: #ffffff;
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+}
+
+.edit-log-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.edit-log-title-row h2 {
+    margin: 0;
+    font-size: 1.18rem;
+    font-weight: 900;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+}
+
+.edit-log-subtitle {
+    margin: 3px 0 0 0;
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.edit-log-subtitle kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+}
+
+.edit-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: #e2e8f0;
+    color: #334155;
+    text-decoration: none;
+}
+
+.edit-pill-good {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.edit-pill-bad {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.edit-pill-label {
+    background: #eef2ff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+}
+
+.edit-pill-label:hover {
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+.edit-pill-tech {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.edit-close-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 1.55rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+}
+
+.edit-close-btn:hover {
+    background: rgba(15, 23, 42, 0.08);
+    color: #0f172a;
+}
+
+.edit-log-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+}
+
+.edit-log-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: #f8fafc;
+}
+
+/* Strip global input:valid green checkmarks & oversized right padding inside Edit Modal */
+#editModal input,
+#editModal input:valid,
+#editModal select {
+    background-image: none !important;
+    animation: none !important;
+    padding-right: 12px !important;
+    min-height: 44px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #0f172a;
+    background-color: #ffffff;
+}
+
+#editModal input:focus,
+#editModal select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+#editModal label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #475569;
+    text-transform: uppercase;
+}
+
+/* Logical Sections */
+.edit-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 16px;
+    border-left: 4px solid #6366f1;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.edit-sec-identity { border-left-color: #4f46e5; }
+.edit-sec-compute  { border-left-color: #f59e0b; }
+.edit-sec-diag     { border-left-color: #0284c7; }
+.edit-sec-delivery { border-left-color: #10b981; }
+
+.edit-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: #1e293b;
+}
+
+.edit-cpu-preview {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.edit-status-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.edit-inline-select {
+    min-height: 34px !important;
+    padding: 4px 10px !important;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.8rem !important;
+    font-weight: 800 !important;
+    cursor: pointer;
+}
+
+/* Quick-Pick Pills */
+.edit-quick-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.edit-pills-compact {
+    margin-bottom: 6px;
+}
+
+.edit-pill-btn {
+    min-height: 34px;
+    padding: 4px 11px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.14s ease;
+}
+
+.edit-pill-btn:hover {
+    border-color: #2563eb;
+    color: #1d4ed8;
+    background: #eff6ff;
+}
+
+.edit-pill-btn.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+
+/* Responsive Grids */
+.edit-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.edit-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.edit-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+}
+
+/* Sticky Footer */
+.edit-log-footer {
+    padding: 14px 22px;
+    border-top: 1px solid #e2e8f0;
+    background: #ffffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.edit-form-message {
+    font-size: 0.88rem;
+    font-weight: 800;
+}
+
+.edit-footer-actions {
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.edit-btn-cancel {
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    font-weight: 800;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.edit-btn-cancel:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.edit-btn-save {
+    min-height: 48px;
+    padding: 0 26px !important;
+    border-radius: 10px !important;
+    font-size: 0.92rem !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+@media (max-width: 760px) {
+    .edit-grid-4,
+    .edit-grid-3,
+    .edit-grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-log-body {
+        padding: 14px;
+    }
+}

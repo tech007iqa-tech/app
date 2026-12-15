@@ -148,7 +148,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             </div>
 
             <div class="auth-footer-links">
-                <a href="tender_login.php" class="auth-tender-portal-link" title="Warehouse & Store Tender login">
+                <a href="tender_login.php<?= !empty($returnUrl) ? ('?return_url=' . urlencode($returnUrl)) : '' ?>" class="auth-tender-portal-link" title="Warehouse & Store Tender login">
                     🏪 Warehouse Operator or Staff? Sign into Tender Portal &rarr;
                 </a>
                 <a href="index.php" class="auth-return-link">

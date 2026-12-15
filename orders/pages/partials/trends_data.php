@@ -118,20 +118,23 @@ if (!function_exists('categorizeCpu')) {
 try {
     $db = Database::orders();
 
-    // 1. Fetch Sales Velocity (Top Brands/Models) + Inventory Check + Customer Names + Order IDs
+    // 1. Fetch Sales Velocity (Exact per-Customer + Item + Whole-Dollar Price; only combines when customer, item, and rounded price match)
     $velocity = Database::queryIntegrated('orders', ['w' => 'warehouse', 'c' => 'customers'], "
-        SELECT items.brand, items.model, items.series, items.cpu, items.description, items.notes, SUM(items.quantity) as total_qty, ROUND(AVG(items.unit_price), 2) as avg_price,
+        SELECT COALESCE(items.customer_id, orders.customer_id) as customer_id,
+               items.brand, items.model, items.series, items.cpu, items.description, items.notes,
+               SUM(items.quantity) as total_qty,
+               MAX(ROUND(items.unit_price, 2)) as avg_price,
                (SELECT SUM(quantity) FROM w.inventory WHERE brand = items.brand AND model = items.model AND status = '') as in_stock,
                (SELECT GROUP_CONCAT(DISTINCT location_code) FROM w.inventory WHERE brand = items.brand AND model = items.model AND status = '') as stock_locations,
                (SELECT SUM(quantity) FROM w.inventory WHERE brand = items.brand AND model = items.model AND status != '') as incoming_stock,
-               GROUP_CONCAT(DISTINCT c.customers.company_name) as buyer_names,
+               MAX(COALESCE(c.customers.company_name, '')) as buyer_names,
                GROUP_CONCAT(DISTINCT items.order_id || '|' || SUBSTR(orders.created_at, 1, 10) || '|' || orders.customer_id) as order_ids
         FROM items
         JOIN orders ON items.order_id = orders.order_id
-        LEFT JOIN c.customers ON items.customer_id = c.customers.customer_id
+        LEFT JOIN c.customers ON COALESCE(items.customer_id, orders.customer_id) = c.customers.customer_id
         WHERE orders.status = 'paid' $date_condition
-        GROUP BY items.brand, items.model, items.series, items.cpu, items.description, items.notes
-        ORDER BY total_qty DESC
+        GROUP BY COALESCE(items.customer_id, orders.customer_id), items.brand, items.model, items.series, items.cpu, items.description, items.notes, ROUND(items.unit_price, 0)
+        ORDER BY total_qty DESC, avg_price DESC
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     // 2. Fetch Pricing Trends over Time

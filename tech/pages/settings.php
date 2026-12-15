@@ -231,7 +231,8 @@ $user_role = htmlspecialchars($_SESSION['role']);
         </nav>
         <div>
             <span class="user-info" style="font-size: 0.9rem; color: #64748b; font-weight: 600; margin-right: 15px;">👤 <?= $user_display ?> (<?= $user_role ?>)</span>
-            <a href="../../orders/core/logout.php" class="btn-signout">Sign Out</a>
+            <?php $tech_return = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/tech/pages/settings.php'))), '/') . '/index.php'; ?>
+            <a href="../../orders/core/logout.php?return_url=<?= urlencode($tech_return) ?>" class="btn-signout">Sign Out</a>
         </div>
     </div>
 

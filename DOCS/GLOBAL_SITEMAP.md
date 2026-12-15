@@ -13,7 +13,7 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
   - `Database.php`: Centralized singleton PDO connection pool for all 10 SQLite databases (mandatory WAL mode, busy timeout 5000, foreign keys ON).
   - `Schema.php`: Central self-healing database table migrations and repair registry across 30 tables.
   - `Security.php`: Central CSRF token generation/validation, 256-bit PPP sequence keys, and numeric sanitizers.
-  - `Auth.php`: Universal role-based authentication guard (`AuthGuard::check()`) with CLI non-interactive detection.
+  - `Auth.php`: Universal role-based authentication guard (`AuthGuard::check()`) with CLI non-interactive detection, `401` JSON API responses, and open-redirect-safe return-to-origin helpers (`AuthGuard::sanitizeReturnUrl()`, `AuthGuard::resolveReturnUrl()`).
   - `UI.php`: Server-side UI component engine (`stat_card`, `badge`, `csrf_field`, `modal`, notifications).
   - `Company.php`: Dynamic company branding and currency fallback configuration.
 - `assets/`:
@@ -35,6 +35,7 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
   - `GLOBAL_SITEMAP.md`: This comprehensive ecosystem directory.
   - `CODE_REVIEW_CHECKLIST.md`: Zero-trust code review quality checklist.
 - `sampleWHdata/`: Standalone offline intake and hardware auditing utility.
+- `pricing/` *(Under Active Standalone Development — Do Not Touch During Main App Tasks)*: Standalone B2B Pricing Engine (`b2b-pricing-app/`) and Chrome/Edge eBay Research Clipper extensions (`chrome-extension/`, `edge-extension/`). Not yet integrated into `/app`; tracked separately in `pricing/ROADMAP.md`.
 
 ---
 
@@ -67,16 +68,20 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
   - `new_order.php`: Batch order and invoice builder.
   - `checkout.php`: B2B manifest builder and standardized CSV export.
   - `trends.php`: Historical BI analytics with modular multi-tab architecture, CPU pricing modals, accounting-grade charts, and demand velocity.
-  - `partials/`: Modular page views including `camera_modal.php` (Live HTML5 viewfinder, lens toggle, snap/preview, file drop zone), `inventory_modal.php` (Shelf audit, compact purge actions, deduplication), `trends_tab_velocity.php` (Avg Price before Details, buyer links, CSV export), `trends_tab_pricing.php` (ASP & Valuation Split and Dual-Axis Combo charts, ledger, CSV export), `trends_tab_cpu.php`, `trends_tab_customers.php` (1-click customer intelligence links), `b2b_untested_matrix.php` (live save toasts), `tested_market_tab.php`, `trends_actions.php`, `trends_data.php`, `trends_widgets.php`, `trends_modals.php` (`#customerProfileModal`, `#orderPreviewModal`, `#cpuPricingModal`).
+  - `partials/`: Modular page views including `warehouse/smart_finder_panel.php` (keyboard-first cross-zone smart spreadsheet with omnibox query syntax, floating cell editor, Undo/Redo, TSV/CSV export, and live SSE sync), `warehouse/inventory_modal.php` (unified Rapid Inbound Intake with dynamic 4-sector specs & Smart Inferred Pricing + Dynamic Any-Shelf Audit & Reconciliation Sync), `camera_modal.php` (Live HTML5 viewfinder, lens toggle, snap/preview, file drop zone), `trends_tab_velocity.php` (Avg Price header before Details, per-customer/per-price exact rows, buyer links, CSV export), `trends_tab_pricing.php` (ASP & Valuation Split and Dual-Axis Combo charts, ledger, CSV export), `trends_tab_cpu.php`, `trends_tab_customers.php` (1-click customer intelligence links), `b2b_untested_matrix.php` (live save toasts), `tested_market_tab.php`, `trends_actions.php`, `trends_data.php` (exact whole-dollar per-customer/item velocity grouping, no price averaging), `trends_widgets.php`, `trends_modals.php` (`#customerProfileModal`, `#orderPreviewModal`, `#cpuPricingModal`).
   - `calendar.php`: Outreach scheduler with lead conversion tracking.
   - `settings.php`: Administrative control panel (schema repair, backups, audit logs).
   - `import_warehouse.php`: Batch inventory CSV intake importer.
 - `api/`:
+  - `warehouse_smart_finder.php`: Authenticated GET catalog returning all active inventory joined with working zones, unpacked specs, totals, and case-folded facet maps for zero-latency Smart Finder filtering.
+  - `warehouse_shelf_audit.php`: Authenticated GET snapshot returning live shelf stock and recent `sold_items` history for dynamic any-shelf audit & reconciliation.
+  - `update_inventory_field.php`: Inline single-field inventory mutation endpoint with CSRF/Auth guards, resolved `working_zone_name`, and dual audit logging.
   - `media_upload.php`: Universal REST upload endpoint for multipart files and Base64 live canvas snapshots.
   - `media_delete.php`: REST endpoint for cascading photo deletion (disk assets and DB metadata).
 - `core/`:
   - `database.php`: Cross-DB PDO singleton with self-healing schema migrations.
-  - `auth.php`: Role-based security (`Admin`, `Operator`, `Front Desk`).
+  - `auth.php`: Delegates authentication to global `AuthGuard::check()` (preserving `return_url` and returning `401` JSON for `/api/`) plus forced password-change enforcement.
+  - `login.php` & `logout.php`: Portal login/logout using `AuthGuard::resolveReturnUrl()` and `AuthGuard::sanitizeReturnUrl()` to return users to their originating location (falling back to role-based `/orders` views only when no `return_url` exists).
   - `Schema.php`: Database table blueprints and migration rules.
   - `MediaManager.php`: High-performance GD WebP image optimization, EXIF rotation, `YYYY/MM/` date partitioning, and cascading deletion engine.
   - `LocationPhotoProcessor.php`: Legacy location and shelf photo optimization pipeline.
@@ -84,6 +89,8 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
   - `BackupManager.php`: Automated `.tar` archive creation, monthly partition exports, and recovery.
 - `assets/js/`:
   - `camera_uploader.js`: Universal live camera viewfinder, lens switcher, snapshot capture, and drag & drop photo upload engine.
+  - `warehouse/warehouse_smart_finder.js`: Keyboard-first Smart Inventory Finder engine (omnibox syntax parser, autocomplete, grouping, floating cell editor, Undo/Redo, TSV/CSV export, SSE sync, Inventory Hub bridge).
+  - `warehouse/warehouse_inventory.js`: Unified Inventory Hub controller (Rapid Inbound Intake with dynamic sector spec switching & Smart Inferred Pricing + Dynamic Any-Shelf Audit & Reconciliation).
   - `warehouse/warehouse_modals.js`: Warehouse modal controllers, shelf audits, and AJAX photo deletion.
   - `trends/`: Modular client-side logic for the Trends module (`trends_nav.js`, `trends_charts.js`, `trends_matrix.js`, `trends_details.js`, `trends_modals.js`).
 - `DOCS/`:
@@ -119,7 +126,7 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
 
 - `index.php`: Master technician dashboard (daily yields, Good vs. Bad metrics, technician velocity rankings, low parts ticker).
 - `pages/`:
-  - `logs.php`: Hardware testing & lot intake workbench with real-time spec collision resolver, grade selectors, and touch-first controls.
+  - `logs.php`: Hardware testing & lot intake workbench with real-time spec collision resolver, `📌 Lock Pick` BIOS Security Lock persistence, structured 4-section Edit Log modal, grade selectors, abortable live fetches, and flicker-free touch-first controls.
   - `admin_audit.php`: Administrator-only throughput audit, status change history, and pending deletion approval queue.
   - `inventory.php`: Warehouse component parts inventory (RAM, Storage, Batteries, Tools) with automated reorder warnings.
   - `labels.php`: Thermal master label directory and 1-click reprint center.
@@ -131,7 +138,7 @@ This sitemap outlines the comprehensive multi-module ecosystem of the IQA Wareho
   - `search_logs.php`: Rapid serial, make, and model autocomplete search.
   - `print_label.php`: Flat XML (`.fodt`) 2x1 dual-page thermal label generator.
   - `pass_warehouse.php`: Dispatches hardware handoff flag (`ready_for_warehouse = 1`) to warehouse racks.
-  - `request_actions.php`: Technician deletion requests (`delete_requested = 1`) and status changes to `Bad` (rate-limited).
+  - `request_actions.php`: Full-spec log edit & `labels.db` synchronization (split CPU fields, screen, battery specs, cosmetic grade, delivery status, audit logging), technician deletion requests (`delete_requested = 1`), and rate-limited status downgrades to `Bad`.
   - `admin_actions.php`: Admin approval/rejection of pending logs and hard purges.
   - `get_inventory.php`, `add_part.php`, `update_part.php`, `delete_part.php`: Parts inventory REST suite.
 - `core/`:

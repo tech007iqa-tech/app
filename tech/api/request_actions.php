@@ -1,6 +1,9 @@
 <?php
-require_once '../core/database.php';
-require_once '../core/auth.php';
+require_once __DIR__ . '/../core/database.php';
+require_once __DIR__ . '/../core/auth.php';
+if (file_exists(__DIR__ . '/../../orders/core/Audit.php')) {
+    require_once __DIR__ . '/../../orders/core/Audit.php';
+}
 
 header('Content-Type: application/json');
 
@@ -56,23 +59,51 @@ try {
 
     // Handle Actions
     if ($action === 'edit') {
-        $qty = (int)($_POST['qty'] ?? 1);
+        $qty = max(1, (int)($_POST['qty'] ?? 1));
         $make = trim($_POST['make'] ?? '');
         $model = trim($_POST['model'] ?? '');
         $series = trim($_POST['series'] ?? '');
         $serial_number = trim($_POST['serial_number'] ?? '');
         $location = trim($_POST['location'] ?? '');
-        $delivery_status = trim($_POST['delivery_status'] ?? '');
+        $delivery_status = trim($_POST['delivery_status'] ?? 'Delivered to Shelf');
         $delivery_destination = trim($_POST['delivery_destination'] ?? '');
-        $cpu = trim($_POST['cpu'] ?? '');
-        $gpu = trim($_POST['gpu'] ?? '');
-        $ram = trim($_POST['ram'] ?? '');
-        $storage = trim($_POST['storage'] ?? '');
-        $battery = trim($_POST['battery'] ?? '');
-        $bios_state = trim($_POST['bios_state'] ?? '');
-        $os = trim($_POST['os'] ?? '');
-        $batch_number = trim($_POST['batch_number'] ?? '');
-        $notes = trim($_POST['notes'] ?? '');
+        if ($delivery_destination === '' && $location !== '' && $delivery_status === 'Delivered to Shelf') {
+            $delivery_destination = $location;
+        }
+        $ready_for_warehouse = ($delivery_status === 'Delivered to Shelf') ? 1 : 0;
+
+        $cpu_gen   = trim($_POST['cpu_gen'] ?? '');
+        $cpu_specs = trim($_POST['cpu_specs'] ?? '');
+        $cpu_cores = trim($_POST['cpu_cores'] ?? '');
+        $cpu_speed = trim($_POST['cpu_speed'] ?? '');
+        $cpu_raw   = trim($_POST['cpu'] ?? '');
+
+        if ($cpu_specs !== '' || $cpu_gen !== '') {
+            $cpu = trim($cpu_specs . ($cpu_gen !== '' ? " ({$cpu_gen})" : ''));
+        } else {
+            $cpu = $cpu_raw;
+        }
+
+        $gpu            = trim($_POST['gpu'] ?? '');
+        $screen_res     = trim($_POST['screen_res'] ?? '');
+        $ram            = trim($_POST['ram'] ?? '');
+        $storage        = trim($_POST['storage'] ?? '');
+        $battery        = trim($_POST['battery'] ?? '');
+        $battery_specs  = trim($_POST['battery_specs'] ?? '');
+        $bios_state     = trim($_POST['bios_state'] ?? '');
+        $os             = trim($_POST['os'] ?? '');
+        $cosmetic_grade = trim($_POST['cosmetic_grade'] ?? '');
+        $batch_number   = trim($_POST['batch_number'] ?? '');
+        $notes          = trim($_POST['notes'] ?? '');
+
+        // Admins can optionally adjust Good/Bad status directly inside Edit Modal
+        $new_status = $log['status'];
+        if ($is_admin && isset($_POST['status'])) {
+            $req_status = trim($_POST['status']);
+            if ($req_status === 'Good' || $req_status === 'Bad') {
+                $new_status = $req_status;
+            }
+        }
 
         if (empty($make) || empty($model)) {
             echo json_encode(['success' => false, 'error' => 'Make and Model are required.']);
@@ -83,7 +114,10 @@ try {
         $conn_labels = Database::labels();
         $notes_words = array_values(array_filter(preg_split('/\s+/', $notes), fn($w) => $w !== ''));
         $notes_clean = implode(' ', array_slice($notes_words, 0, 3));
-        $battery_int = (stripos($battery, 'Good') !== false || $battery === '1') ? 1 : (stripos($battery, 'Dead') !== false || $battery === '0' ? 0 : null);
+        $battery_int = (stripos($battery, 'Good') !== false || $battery === '1')
+            ? 1
+            : ((stripos($battery, 'Dead') !== false || stripos($battery, 'Missing') !== false || $battery === '0') ? 0 : null);
+        $label_cpu_specs = $cpu_specs !== '' ? $cpu_specs : $cpu;
 
         $current_label_id = (int)($log['label_id'] ?? 0);
         $final_label_id = $current_label_id;
@@ -100,37 +134,43 @@ try {
             $stmt_lbl_up = $conn_labels->prepare("
                 UPDATE items SET
                     brand = ?, model = ?, series = ?, serial_number = ?,
-                    cpu_specs = ?, ram = ?, storage = ?, gpu = ?,
-                    os_version = ?, warehouse_location = ?, work_notes = ?,
-                    bios_state = ?, battery = ?, updated_at = CURRENT_TIMESTAMP
+                    cpu_gen = ?, cpu_specs = ?, cpu_cores = ?, cpu_speed = ?,
+                    ram = ?, storage = ?, gpu = ?, screen_res = ?,
+                    os_version = ?, cosmetic_grade = ?, warehouse_location = ?, work_notes = ?,
+                    bios_state = ?, battery = ?, battery_specs = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
             ");
             $stmt_lbl_up->execute([
                 $make, $model, $series, $serial_number,
-                $cpu, $ram, $storage, $gpu,
-                $os, $location, $notes_clean,
-                $bios_state, $battery_int, $current_label_id
+                $cpu_gen, $label_cpu_specs, $cpu_cores, $cpu_speed,
+                $ram, $storage, $gpu, $screen_res,
+                $os, $cosmetic_grade, $location, $notes_clean,
+                $bios_state, $battery_int, $battery_specs, $current_label_id
             ]);
             $final_label_id = $current_label_id;
         } else {
-            // Other logs share this label or no label exists: check if a label matches the edited specs or create a new one
+            // Other logs share this label or no label exists: match exact specs (including CPU & OS) or create a new label
             $stmt_spec = $conn_labels->prepare("
                 SELECT id FROM items
                 WHERE LOWER(TRIM(brand)) = LOWER(TRIM(:brand))
                   AND LOWER(TRIM(model)) = LOWER(TRIM(:model))
                   AND (LOWER(TRIM(COALESCE(series, ''))) = LOWER(TRIM(:series)) OR (:series = '' AND (series IS NULL OR series = '')))
+                  AND (LOWER(TRIM(COALESCE(cpu_specs, ''))) = LOWER(TRIM(:cpu_specs)) OR (:cpu_specs = '' AND (cpu_specs IS NULL OR cpu_specs = '')))
+                  AND (LOWER(TRIM(COALESCE(cpu_gen, ''))) = LOWER(TRIM(:cpu_gen)) OR (:cpu_gen = '' AND (cpu_gen IS NULL OR cpu_gen = '')))
                   AND (LOWER(TRIM(COALESCE(ram, ''))) = LOWER(TRIM(:ram)) OR (:ram = '' AND (ram IS NULL OR ram = '')))
                   AND (LOWER(TRIM(COALESCE(storage, ''))) = LOWER(TRIM(:storage)) OR (:storage = '' AND (storage IS NULL OR storage = '')))
                   AND (LOWER(TRIM(COALESCE(os_version, ''))) = LOWER(TRIM(:os)) OR (:os = '' AND (os_version IS NULL OR os_version = '')))
                 ORDER BY id ASC LIMIT 1
             ");
             $stmt_spec->execute([
-                ':brand'   => $make,
-                ':model'   => $model,
-                ':series'  => $series,
-                ':ram'     => $ram,
-                ':storage' => $storage,
-                ':os'      => $os
+                ':brand'     => $make,
+                ':model'     => $model,
+                ':series'    => $series,
+                ':cpu_specs' => $label_cpu_specs,
+                ':cpu_gen'   => $cpu_gen,
+                ':ram'       => $ram,
+                ':storage'   => $storage,
+                ':os'        => $os
             ]);
             $matched_id = $stmt_spec->fetchColumn();
 
@@ -140,16 +180,18 @@ try {
                 $stmt_ins = $conn_labels->prepare("
                     INSERT INTO items (
                         brand, model, series, serial_number,
-                        cpu_specs, ram, storage, gpu,
-                        os_version, warehouse_location, work_notes,
-                        bios_state, battery, description, status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Refurbished', 'Tested')
+                        cpu_gen, cpu_specs, cpu_cores, cpu_speed,
+                        ram, storage, gpu, screen_res,
+                        os_version, cosmetic_grade, warehouse_location, work_notes,
+                        bios_state, battery, battery_specs, description, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Refurbished', 'Tested')
                 ");
                 $stmt_ins->execute([
                     $make, $model, $series, $serial_number,
-                    $cpu, $ram, $storage, $gpu,
-                    $os, $location, $notes_clean,
-                    $bios_state, $battery_int
+                    $cpu_gen, $label_cpu_specs, $cpu_cores, $cpu_speed,
+                    $ram, $storage, $gpu, $screen_res,
+                    $os, $cosmetic_grade, $location, $notes_clean,
+                    $bios_state, $battery_int, $battery_specs
                 ]);
                 $final_label_id = (int)$conn_labels->lastInsertId();
             }
@@ -157,12 +199,28 @@ try {
 
         $stmt_up = $conn->prepare("
             UPDATE logs
-            SET qty = ?, make = ?, model = ?, series = ?, serial_number = ?, location = ?, delivery_status = ?, delivery_destination = ?, batch_number = ?, cpu = ?, gpu = ?, ram = ?, storage = ?, battery = ?, bios_state = ?, os = ?, notes = ?, label_id = ?, edited = 1
+            SET status = ?, qty = ?, make = ?, model = ?, series = ?, serial_number = ?,
+                location = ?, delivery_status = ?, delivery_destination = ?, ready_for_warehouse = ?, batch_number = ?,
+                cpu = ?, cpu_gen = ?, cpu_specs = ?, cpu_cores = ?, cpu_speed = ?,
+                gpu = ?, screen_res = ?, ram = ?, storage = ?,
+                battery = ?, battery_specs = ?, bios_state = ?, os = ?, cosmetic_grade = ?,
+                notes = ?, label_id = ?, edited = 1
             WHERE id = ?
         ");
-        $stmt_up->execute([$qty, $make, $model, $series, $serial_number, $location, $delivery_status, $delivery_destination, $batch_number, $cpu, $gpu, $ram, $storage, $battery, $bios_state, $os, $notes, $final_label_id, $id]);
+        $stmt_up->execute([
+            $new_status, $qty, $make, $model, $series, $serial_number,
+            $location, $delivery_status, $delivery_destination, $ready_for_warehouse, $batch_number,
+            $cpu, $cpu_gen, $cpu_specs, $cpu_cores, $cpu_speed,
+            $gpu, $screen_res, $ram, $storage,
+            $battery, $battery_specs, $bios_state, $os, $cosmetic_grade,
+            $notes, $final_label_id, $id
+        ]);
 
-        echo json_encode(['success' => true, 'message' => 'Log updated successfully.', 'label_id' => $final_label_id]);
+        if (class_exists('Audit')) {
+            Audit::log('EDIT_TECH_LOG', (string)$id, json_encode(['make' => $make, 'model' => $model, 'cpu' => $cpu, 'ram' => $ram, 'storage' => $storage, 'label_id' => $final_label_id]), 'tech');
+        }
+
+        echo json_encode(['success' => true, 'id' => $id, 'message' => 'Log updated successfully.', 'label_id' => $final_label_id]);
         exit();
 
     } elseif ($action === 'request_delete' || $action === 'admin_delete' || $action === 'delete') {

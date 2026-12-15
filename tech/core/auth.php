@@ -3,9 +3,13 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 date_default_timezone_set('America/Los_Angeles');
+require_once __DIR__ . '/../../core/Auth.php';
 
-$script_name = $_SERVER['SCRIPT_NAME'] ?? '';
+$script_name = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
 $is_subpage = (strpos($script_name, '/pages/') !== false);
+$is_ajax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+    || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
+    || (strpos($script_name, '/api/') !== false);
 
 /**
  * Technician Access Control Layer
@@ -17,7 +21,17 @@ if (php_sapi_name() === 'cli') {
     if (!isset($_SESSION['role'])) $_SESSION['role'] = 'Admin';
 } else {
     if (!isset($_SESSION['authenticated']) || $_SESSION['authenticated'] !== true) {
+        if ($is_ajax) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Authentication required. Please log in.']);
+            exit();
+        }
         $login_url = $is_subpage ? '../core/login.php' : 'core/login.php';
+        $safe_return = AuthGuard::sanitizeReturnUrl($_SERVER['REQUEST_URI'] ?? '');
+        if ($safe_return !== '') {
+            $login_url .= '?return_url=' . urlencode($safe_return);
+        }
         header("Location: " . $login_url);
         exit();
     }

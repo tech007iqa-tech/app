@@ -146,7 +146,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
 
     if ($_POST['action'] === 'reconcile_location_sync' && isset($_POST['location_code'])) {
         $loc = trim($_POST['location_code']);
-        $sector = $_POST['sector'] ?? 'Laptops';
+        $sector = trim($_POST['sector'] ?? 'Laptops');
+        $filter_by_sector = ($sector !== '' && strtoupper($sector) !== 'ALL' && strcasecmp($sector, 'Master') !== 0);
         
         // Can receive verified_items as JSON array of {id, qty} or object {id: qty}, or fallback to kept_item_ids
         $verified_items_raw = $_POST['verified_items'] ?? '';
@@ -174,9 +175,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
 
         $conn_wh->beginTransaction();
         try {
-            // 1. Fetch all items currently on this shelf/sector
-            $stmt_all = $conn_wh->prepare("SELECT * FROM inventory WHERE location_code = ? AND sector = ?");
-            $stmt_all->execute([$loc, $sector]);
+            // 1. Fetch all items currently on this shelf (and sector if scoped)
+            if ($filter_by_sector) {
+                $stmt_all = $conn_wh->prepare("SELECT * FROM inventory WHERE location_code = ? AND sector = ?");
+                $stmt_all->execute([$loc, $sector]);
+            } else {
+                $stmt_all = $conn_wh->prepare("SELECT * FROM inventory WHERE location_code = ?");
+                $stmt_all->execute([$loc]);
+            }
             $all_shelf_items = $stmt_all->fetchAll(PDO::FETCH_ASSOC);
 
             $sold_count = 0;
@@ -249,6 +255,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
             }
 
             $conn_wh->commit();
+
+            if (class_exists('Audit')) {
+                Audit::log('RECONCILE_LOCATION_SYNC', $loc, json_encode(['sector' => $sector, 'kept_units' => $kept_count, 'sold_units' => $sold_count]), 'warehouse');
+            }
 
             if ($is_ajax) {
                 header('Content-Type: application/json');
@@ -327,7 +337,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
                 'notes' => $_POST['notes'] ?? ''
             ];
         } else {
-            $specs = ['condition' => !empty($_POST['condition']) ? $_POST['condition'] : 'B Grade', 'notes' => $_POST['notes'] ?? ''];
+            $specs = [
+                'type' => trim($_POST['type'] ?? ''),
+                'voltage' => trim($_POST['voltage'] ?? ''),
+                'condition' => !empty($_POST['condition']) ? $_POST['condition'] : 'B Grade',
+                'notes' => $_POST['notes'] ?? ''
+            ];
+        }
+
+        // Ensure target shelf exists in locations table (auto-infer working zone if new)
+        if (!empty($loc)) {
+            $stmt_chk_loc = $conn_wh->prepare("SELECT working_zone_name FROM locations WHERE location_code = ?");
+            $stmt_chk_loc->execute([$loc]);
+            $existing_wz = $stmt_chk_loc->fetchColumn();
+            if ($existing_wz === false) {
+                $inferred_zone = null;
+                if (preg_match('/^(?:Zone\s*[-_]?)?([a-zA-Z0-9]+)/iu', $loc, $zm)) {
+                    $prefix = strtoupper($zm[1]);
+                    $stmt_wz = $conn_wh->prepare("SELECT name FROM working_zones WHERE UPPER(name) = ? OR UPPER(name) LIKE ? OR UPPER(name) LIKE ? LIMIT 1");
+                    $stmt_wz->execute([$prefix, '% ' . $prefix, '%' . $prefix]);
+                    $found_wz = $stmt_wz->fetchColumn();
+                    if ($found_wz) {
+                        $inferred_zone = $found_wz;
+                    }
+                }
+                $stmt_ins_loc = $conn_wh->prepare("INSERT OR IGNORE INTO locations (location_code, status, working_zone_name) VALUES (?, 'Working', ?)");
+                $stmt_ins_loc->execute([$loc, $inferred_zone]);
+            }
         }
 
         $specs_json = json_encode($specs);
@@ -364,6 +400,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
             ");
             $stmt->execute([$current_user, $sector, $loc, $brand, $model, $specs_json, $qty, $price]);
             $last_id = $conn_wh->lastInsertId();
+        }
+
+        if (class_exists('Audit')) {
+            Audit::log('QUICK_ADD_INVENTORY', (string)$last_id, json_encode(['loc' => $loc, 'sector' => $sector, 'brand' => $brand, 'model' => $model, 'qty' => $qty, 'consolidated' => $consolidated]), 'warehouse');
         }
 
         if ($is_ajax) {
@@ -657,6 +697,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
 
             $conn_wh->commit();
 
+            if (class_exists('Audit')) {
+                Audit::log('RECONCILE_LOCATION_SYNC', $loc, json_encode(['sector' => $sector, 'kept_units' => $kept_count, 'sold_units' => $sold_count]), 'warehouse');
+            }
+
             if ($is_ajax) {
                 header('Content-Type: application/json');
                 echo json_encode(['success' => true, 'deleted_location' => $old_loc]);
@@ -723,7 +767,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
                 'notes' => $_POST['notes'] ?? ''
             ];
         } else {
-            $specs = ['condition' => !empty($_POST['condition']) ? $_POST['condition'] : 'B Grade', 'notes' => $_POST['notes'] ?? ''];
+            $specs = [
+                'type' => trim($_POST['type'] ?? ''),
+                'voltage' => trim($_POST['voltage'] ?? ''),
+                'condition' => !empty($_POST['condition']) ? $_POST['condition'] : 'B Grade',
+                'notes' => $_POST['notes'] ?? ''
+            ];
+        }
+
+        // Ensure target shelf exists in locations table (auto-infer working zone if new)
+        if (!empty($loc)) {
+            $stmt_chk_loc = $conn_wh->prepare("SELECT working_zone_name FROM locations WHERE location_code = ?");
+            $stmt_chk_loc->execute([$loc]);
+            $existing_wz = $stmt_chk_loc->fetchColumn();
+            if ($existing_wz === false) {
+                $inferred_zone = null;
+                if (preg_match('/^(?:Zone\s*[-_]?)?([a-zA-Z0-9]+)/iu', $loc, $zm)) {
+                    $prefix = strtoupper($zm[1]);
+                    $stmt_wz = $conn_wh->prepare("SELECT name FROM working_zones WHERE UPPER(name) = ? OR UPPER(name) LIKE ? OR UPPER(name) LIKE ? LIMIT 1");
+                    $stmt_wz->execute([$prefix, '% ' . $prefix, '%' . $prefix]);
+                    $found_wz = $stmt_wz->fetchColumn();
+                    if ($found_wz) {
+                        $inferred_zone = $found_wz;
+                    }
+                }
+                $stmt_ins_loc = $conn_wh->prepare("INSERT OR IGNORE INTO locations (location_code, status, working_zone_name) VALUES (?, 'Working', ?)");
+                $stmt_ins_loc->execute([$loc, $inferred_zone]);
+            }
         }
 
         $specs_json = json_encode($specs);

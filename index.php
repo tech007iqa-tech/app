@@ -54,6 +54,7 @@ if (!Company::isSetupComplete()) {
         </a>
 
         <!-- User Authentication Status Bar -->
+        <?php $portal_return_url = !empty($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '../../index.php'; ?>
         <nav class="auth-controls" aria-label="User Account">
             <?php if (isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true): ?>
                 <div class="user-status-pill">
@@ -61,11 +62,11 @@ if (!Company::isSetupComplete()) {
                     <span><?= htmlspecialchars($_SESSION['username']) ?></span>
                     <span class="user-role-badge"><?= htmlspecialchars($_SESSION['role'] ?? 'User') ?></span>
                 </div>
-                <a href="orders/core/logout.php" class="btn-signout" title="End active session">
+                <a href="orders/core/logout.php?return_url=<?= urlencode($portal_return_url) ?>" class="btn-signout" title="End active session">
                     <span>🚪</span> Sign Out
                 </a>
             <?php else: ?>
-                <a href="orders/core/login.php" class="btn-signin" title="Access authorized modules">
+                <a href="orders/core/login.php?return_url=<?= urlencode($portal_return_url) ?>" class="btn-signin" title="Access authorized modules">
                     <span>🔒</span> Sign In
                 </a>
             <?php endif; ?>
@@ -86,7 +87,7 @@ if (!Company::isSetupComplete()) {
             </p>
         </section>
 
-        <!-- 5-Card Module Grid -->
+        <!-- 6-Card Module Grid -->
         <section class="module-grid" aria-label="System Modules">
 
             <!-- 1. TECHNICIAN DASHBOARD -->
@@ -227,6 +228,33 @@ if (!Company::isSetupComplete()) {
                 </div>
             </a>
 
+            <!-- 6. EBAY PRICING (B2B PRICING ENGINE) -->
+            <a href="pricing/b2b-pricing-app/public/index.php" class="module-card theme-pricing" id="card-pricing">
+                <div class="corner-glow"></div>
+                <div class="card-header-bar">
+                    <div class="icon-box">
+                        <svg viewBox="0 0 24 24">
+                            <line x1="12" y1="1" x2="12" y2="23"></line>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                        </svg>
+                    </div>
+                    <span class="card-status-badge badge-pricing">
+                        <span class="status-dot"></span> Active
+                    </span>
+                </div>
+                <h2>eBay Pricing</h2>
+                <p class="card-summary">B2B wholesale quote calculator, eBay market research baselines, configurable margin rules, and volume tier pricing.</p>
+                <div class="feature-tags">
+                    <span class="feature-pill">Pricing Grid</span>
+                    <span class="feature-pill">Market Research</span>
+                    <span class="feature-pill">Formula Rules</span>
+                </div>
+                <div class="card-action-row">
+                    <span class="module-launch-link">Launch Module</span>
+                    <span class="launch-arrow">→</span>
+                </div>
+            </a>
+
         </section>
 
         <!-- Ecosystem Architecture Banner -->
@@ -240,7 +268,7 @@ if (!Company::isSetupComplete()) {
             </div>
             <div class="eco-metrics">
                 <div class="metric-item">
-                    <div class="metric-val">5</div>
+                    <div class="metric-val">6</div>
                     <div class="metric-label">Active Modules</div>
                 </div>
                 <div class="metric-item">

@@ -52,10 +52,93 @@ class AuthGuard {
         $current_uri = $_SERVER['REQUEST_URI'] ?? '';
         $redirect_target = $login_path;
         if (!empty($current_uri)) {
-            $redirect_target .= (strpos($login_path, '?') !== false ? '&' : '?') . 'return_url=' . urlencode($current_uri);
+            $safe_return = self::sanitizeReturnUrl($current_uri);
+            if ($safe_return !== '') {
+                $redirect_target .= (strpos($login_path, '?') !== false ? '&' : '?') . 'return_url=' . urlencode($safe_return);
+            }
         }
 
         header("Location: " . $redirect_target);
         exit();
+    }
+
+    /**
+     * Validates and sanitizes a return_url to prevent open redirects, CRLF injection,
+     * and redirect loops back to login or logout endpoints.
+     *
+     * @param string|null $url Raw return URL candidate.
+     * @return string Safe root-relative or parent-relative URL, or empty string if invalid.
+     */
+    public static function sanitizeReturnUrl(?string $url): string {
+        $url = trim((string)($url ?? ''));
+        if ($url === '') {
+            return '';
+        }
+
+        // Reject control characters, backslashes, protocol-relative URLs, and explicit schemes
+        if (preg_match('/[\x00-\x1F\x7F\\\\]/', $url) || str_starts_with($url, '//') || str_contains($url, '://')) {
+            return '';
+        }
+
+        // Allow only root-relative (/...) or parent-relative (../...) paths with safe URL characters
+        if (!preg_match('#^(/|\.\./)[a-zA-Z0-9_\-\./\?=&%\#\+~:@,;\(\)]*$#', $url)) {
+            return '';
+        }
+
+        // Prevent redirect loops back to login or logout scripts
+        $path = parse_url($url, PHP_URL_PATH);
+        if (!is_string($path) || $path === '' || preg_match('#(?:^|/)(?:login|logout)\.php$#i', $path)) {
+            return '';
+        }
+
+        return $url;
+    }
+
+    /**
+     * Resolves the return URL from POST, GET, or (when not coming from an explicit logout)
+     * same-origin HTTP_REFERER.
+     *
+     * @param array|null $post Optional override for testing (defaults to $_POST).
+     * @param array|null $get Optional override for testing (defaults to $_GET).
+     * @param array|null $server Optional override for testing (defaults to $_SERVER).
+     * @return string Sanitized return URL, or empty string if none applies.
+     */
+    public static function resolveReturnUrl(?array $post = null, ?array $get = null, ?array $server = null): string {
+        $post = $post ?? $_POST;
+        $get = $get ?? $_GET;
+        $server = $server ?? $_SERVER;
+
+        foreach ([$post['return_url'] ?? '', $get['return_url'] ?? ''] as $candidate) {
+            $clean = self::sanitizeReturnUrl((string)$candidate);
+            if ($clean !== '') {
+                return $clean;
+            }
+        }
+
+        // Fallback to same-origin HTTP_REFERER when no explicit return_url was provided
+        $referer = trim((string)($server['HTTP_REFERER'] ?? ''));
+        $host = strtolower((string)($server['HTTP_HOST'] ?? ''));
+        if ($referer !== '' && $host !== '' && empty($get['logged_out'])) {
+            $parts = parse_url($referer);
+            if (is_array($parts) && !empty($parts['host'])) {
+                $scheme = strtolower($parts['scheme'] ?? '');
+                $ref_host = strtolower($parts['host']);
+                if (!empty($parts['port'])) {
+                    $is_default_port = ($scheme === 'http' && (int)$parts['port'] === 80)
+                        || ($scheme === 'https' && (int)$parts['port'] === 443);
+                    if (!$is_default_port) {
+                        $ref_host .= ':' . (int)$parts['port'];
+                    }
+                }
+                if ($ref_host === $host) {
+                    $ref_uri = ($parts['path'] ?? '/')
+                        . (isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : '')
+                        . (isset($parts['fragment']) && $parts['fragment'] !== '' ? '#' . $parts['fragment'] : '');
+                    return self::sanitizeReturnUrl($ref_uri);
+                }
+            }
+        }
+
+        return '';
     }
 }

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B Pricing — eBay Research Clipper (Edge)</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <header class="ext-header">
+        <div class="ext-brand">
+            <span class="brand-mark">$</span>
+            <div>
+                <div class="brand-title">eBay Research Clipper <span class="edge-tag">Edge</span></div>
+                <div class="brand-sub">B2B Pricing App • Order Report</div>
+            </div>
+        </div>
+        <div class="header-btns">
+            <button type="button" id="btn-live-toggle" class="live-toggle is-on" role="switch" aria-checked="true" title="Toggle live auto-capture while browsing eBay">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span class="live-label">ON</span>
+            </button>
+            <button type="button" id="btn-settings-toggle" class="btn-icon" title="Settings, Order Tracking &amp; Advanced Tools">⚙</button>
+            <button type="button" id="btn-rescrape" class="btn-icon" title="Re-scrape current page">↻</button>
+        </div>
+    </header>
+
+    <section id="settings-drawer" class="settings-drawer hidden" aria-label="Settings and Advanced Tools">
+        <div class="drawer-section-label">Order List &amp; Report Tracking</div>
+        <label class="setting-toggle-row">
+            <span class="setting-toggle-copy">
+                <strong>Track Order List</strong>
+                <small>Keep a running list of locked-in searches for a full order report.</small>
+            </span>
+            <input type="checkbox" id="s-track-order-list" checked>
+        </label>
+        <label class="setting-toggle-row" id="row-auto-lock">
+            <span class="setting-toggle-copy">
+                <strong>Auto-Lock on New Search</strong>
+                <small>Automatically lock in your current priced search when you run a new eBay search.</small>
+            </span>
+            <input type="checkbox" id="s-auto-lock" checked>
+        </label>
+        <label class="field">
+            <span>Report / Order Name (optional)</span>
+            <input type="text" id="s-report-title" placeholder="e.g. Lot #14 — Acme Buyer Quote" autocomplete="off">
+        </label>
+
+        <div class="drawer-divider"></div>
+
+        <div class="drawer-section-label">Single-Item Advanced Tools</div>
+        <div class="action-row-2">
+            <button type="button" id="btn-copy-tsv" class="btn btn-sm btn-ghost">
+                Copy Row (TSV)
+            </button>
+            <button type="button" id="btn-send-xampp" class="btn btn-sm btn-xampp">
+                Send to XAMPP
+            </button>
+        </div>
+
+        <details class="preview-details">
+            <summary>Inspect JSON Payload</summary>
+            <pre id="json-preview" class="json-preview mono"></pre>
+        </details>
+
+        <div class="drawer-divider"></div>
+
+        <label class="field">
+            <span>Local XAMPP Ingest API URL</span>
+            <input type="url" id="f-endpoint-url" class="mono" placeholder="http://localhost/.../public/api/ingest-research.php">
+        </label>
+        <div class="settings-actions">
+            <button type="button" id="btn-save-url" class="btn btn-sm btn-primary">Save URL</button>
+            <button type="button" id="btn-reset-url" class="btn btn-sm btn-ghost">Reset Default</button>
+        </div>
+    </section>
+
+    <section id="capture-status" class="capture-status status-info" aria-live="polite">
+        <div class="tab-pills">
+            <span id="pill-sold" class="tab-pill tab-pill-missing">○ Sold Tab</span>
+            <span id="pill-active" class="tab-pill tab-pill-missing">○ Active Tab</span>
+            <span id="capture-step-badge" class="capture-step-badge">0 / 2</span>
+        </div>
+        <div id="status-banner" class="status-text">Reading eBay Seller Hub page...</div>
+    </section>
+
+    <nav class="panel-tabs" role="tablist" aria-label="Clipper Views">
+        <button type="button" class="panel-tab is-active" id="tab-btn-quote" role="tab" aria-selected="true" data-tab="quote">
+            Quick Price
+        </button>
+        <button type="button" class="panel-tab" id="tab-btn-order" role="tab" aria-selected="false" data-tab="order">
+            Order List <span id="order-count-badge" class="tab-count-badge">0</span>
+        </button>
+        <button type="button" class="panel-tab" id="tab-btn-data" role="tab" aria-selected="false" data-tab="data">
+            eBay Data
+        </button>
+    </nav>
+
+    <main class="ext-body">
+        <!-- TAB 1: Quick Price & Pricing Result -->
+        <section id="tab-panel-quote" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-quote">
+            <div class="field screen-picker needs-input" id="screen-picker">
+                <span class="field-label-row">
+                    <span>Screen Size</span>
+                    <span class="attention-dot" aria-hidden="true"></span>
+                </span>
+                <div class="segmented-control" role="radiogroup" aria-label="Screen Size">
+                    <button type="button" class="seg-btn" data-screen="Small" role="radio" aria-checked="false">
+                        Small <small>11–13"</small>
+                    </button>
+                    <button type="button" class="seg-btn" data-screen="Medium" role="radio" aria-checked="false">
+                        Medium <small>14–15"</small>
+                    </button>
+                    <button type="button" class="seg-btn" data-screen="Large" role="radio" aria-checked="false">
+                        Large <small>16"+</small>
+                    </button>
+                </div>
+            </div>
+
+            <div class="quick-grid-controls" id="quick-grid-controls">
+                <div class="quick-controls-row">
+                    <label class="qty-inline">
+                        <span>Qty</span>
+                        <input type="number" id="q-qty" class="mono" value="1" min="1" step="1">
+                    </label>
+                    <label class="q-chip q-chip-warn" title="Retail baseline is already barebones/untested">
+                        <input type="checkbox" id="f-barebones">
+                        <span>Bareb.</span>
+                    </label>
+                    <label class="q-chip q-bypassable" title="Untested unit (good screen)">
+                        <input type="checkbox" id="q-untested" checked>
+                        <span>Untest</span>
+                    </label>
+                    <label class="q-chip q-bypassable" title="Missing RAM">
+                        <input type="checkbox" id="q-no-ram" checked>
+                        <span>No RAM</span>
+                    </label>
+                    <label class="q-chip q-bypassable" title="Missing SSD">
+                        <input type="checkbox" id="q-no-ssd" checked>
+                        <span>No SSD</span>
+                    </label>
+                </div>
+                <div class="quick-controls-row quick-features-row">
+                    <label class="q-chip" title="Dedicated GPU">
+                        <input type="checkbox" id="q-gpu">
+                        <span>GPU</span>
+                    </label>
+                    <label class="q-chip" title="Touchscreen">
+                        <input type="checkbox" id="q-touch">
+                        <span>T</span>
+                    </label>
+                    <label class="q-chip" title="2-in-1 / x360">
+                        <input type="checkbox" id="q-2in1">
+                        <span>2in1</span>
+                    </label>
+                    <label class="q-chip" title="Premium build / high-end chassis">
+                        <input type="checkbox" id="q-rgb">
+                        <span>Premium</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="action-stack">
+                <div class="action-row-lock">
+                    <button type="button" id="btn-lock-search" class="btn btn-lock" title="Lock this search into your Order List for the full report">
+                        🔒 Lock In Search
+                    </button>
+                    <button type="button" id="btn-copy-json" class="btn btn-primary">
+                        Copy JSON
+                    </button>
+                </div>
+                <div id="lock-hint-bar" class="lock-hint-bar hidden">
+                    <span id="lock-hint-text"></span>
+                    <button type="button" id="btn-view-order-list" class="link-btn">View Order List →</button>
+                </div>
+            </div>
+
+            <!-- Live Quick Pricing Result Card -->
+            <section class="quote-card" id="quick-quote-card" aria-label="Quick Suggested Price">
+                <div class="quote-card-head">
+                    <div class="quote-model-title" id="qp-model-title">No model scraped yet</div>
+                    <div class="quote-model-sub" id="qp-model-sub">Laptop • Medium Screen • Untested, No RAM, No SSD</div>
+                </div>
+
+                <div class="quote-kpi-grid">
+                    <div class="q-kpi q-kpi-primary">
+                        <span class="q-kpi-label">Suggested Unit Price</span>
+                        <span class="q-kpi-val mono" id="qp-unit-price">$0.00</span>
+                        <span class="q-kpi-sub" id="qp-retail-note">Retail baseline: $0.00</span>
+                    </div>
+                    <div class="q-kpi">
+                        <span class="q-kpi-label">Line Total</span>
+                        <span class="q-kpi-val mono" id="qp-line-total">$0.00</span>
+                        <span class="q-kpi-sub" id="qp-qty-note">1 units • Standard</span>
+                    </div>
+                    <div class="q-kpi q-kpi-str" id="qp-str-box">
+                        <div class="q-kpi-str-left">
+                            <span class="q-kpi-label">Sell-Through Rate</span>
+                            <span class="q-kpi-sub" id="qp-str-note">Not entered</span>
+                        </div>
+                        <span class="q-kpi-val mono" id="qp-str-val">—</span>
+                    </div>
+                </div>
+
+                <details class="qp-math-details">
+                    <summary>Step-by-Step Math <span id="qp-source-tag" class="qp-source-tag"></span></summary>
+                    <table class="qp-trace-table">
+                        <thead>
+                            <tr>
+                                <th>Step</th>
+                                <th class="col-right">Effect</th>
+                                <th class="col-right">Running $</th>
+                            </tr>
+                        </thead>
+                        <tbody id="qp-trace-tbody"></tbody>
+                    </table>
+                </details>
+            </section>
+        </section>
+
+        <!-- TAB 2: Locked Order List & Full Report -->
+        <section id="tab-panel-order" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-order">
+            <div id="order-tracking-paused-note" class="order-paused-banner hidden">
+                Order List tracking is OFF in ⚙ Settings. Toggle it ON to auto-track searches.
+            </div>
+
+            <section class="order-summary-card" aria-label="Order Summary">
+                <div class="order-summary-top">
+                    <input type="text" id="order-report-title" class="order-title-input" placeholder="Report / Order Name (optional)..." autocomplete="off">
+                    <span id="order-source-tag" class="qp-source-tag">Local Rules</span>
+                </div>
+                <div class="order-kpi-row">
+                    <div class="o-kpi">
+                        <span class="q-kpi-label">Searches</span>
+                        <span class="o-kpi-val mono" id="ord-total-models">0</span>
+                    </div>
+                    <div class="o-kpi">
+                        <span class="q-kpi-label">Total Units</span>
+                        <span class="o-kpi-val mono" id="ord-total-units">0</span>
+                    </div>
+                    <div class="o-kpi o-kpi-total">
+                        <span class="q-kpi-label">Grand Total</span>
+                        <span class="o-kpi-val mono" id="ord-grand-total">$0.00</span>
+                    </div>
+                </div>
+                <div class="order-tier-strip">
+                    <span id="ord-tier-label" class="order-tier-pill">&lt; 100 Units (Standard)</span>
+                    <span id="ord-upsell-note" class="order-upsell-note"></span>
+                </div>
+            </section>
+
+            <!-- Full Report Send & Export Actions -->
+            <section class="report-actions-card" aria-label="Send and Export Full Report">
+                <div class="report-actions-header">Send / Export Full Report</div>
+                <div class="action-row-2">
+                    <button type="button" id="btn-copy-full-report" class="btn btn-primary btn-sm" disabled>
+                        📋 Copy Full Report
+                    </button>
+                    <button type="button" id="btn-email-report" class="btn btn-lock btn-sm" disabled>
+                        ✉ Email Report
+                    </button>
+                </div>
+                <div class="action-row-3">
+                    <button type="button" id="btn-copy-order-tsv" class="btn btn-ghost btn-sm" disabled>
+                        Excel (TSV)
+                    </button>
+                    <button type="button" id="btn-download-order-csv" class="btn btn-ghost btn-sm" disabled>
+                        Download CSV
+                    </button>
+                    <button type="button" id="btn-send-all-xampp" class="btn btn-xampp btn-sm" disabled>
+                        Send All XAMPP
+                    </button>
+                </div>
+                <div class="report-secondary-row">
+                    <button type="button" id="btn-copy-order-json" class="link-btn" disabled>Copy All JSON (for Pricing Grid)</button>
+                    <button type="button" id="btn-clear-order-list" class="link-btn link-danger" disabled>Clear List</button>
+                </div>
+            </section>
+
+            <!-- Locked Searches List -->
+            <div id="order-list-container" class="order-list-container">
+                <div class="order-empty-state">
+                    No searches locked in yet.<br>
+                    Price an item on <strong>Quick Price</strong> and click <strong>🔒 Lock In Search</strong> (or run a new eBay search with Auto-Lock ON).
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: Raw eBay Scraped Data -->
+        <section id="tab-panel-data" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-data">
+            <label class="field">
+                <span>Search Query / Model</span>
+                <input type="text" id="f-query" placeholder="e.g. Dell Latitude 5420 i5 11th" autocomplete="off">
+            </label>
+
+            <div class="metrics-grid">
+                <label class="field">
+                    <span>Avg Sold ($)</span>
+                    <input type="number" id="f-avg-sold" step="0.01" min="0" placeholder="0.00" class="mono">
+                </label>
+                <label class="field">
+                    <span>Total Sold</span>
+                    <input type="number" id="f-total-sold" step="1" min="0" placeholder="0" class="mono">
+                </label>
+                <label class="field">
+                    <span>Avg Active ($)</span>
+                    <input type="number" id="f-avg-active" step="0.01" min="0" placeholder="0.00" class="mono">
+                </label>
+                <label class="field">
+                    <span>Total Active</span>
+                    <input type="number" id="f-total-active" step="1" min="0" placeholder="0" class="mono">
+                </label>
+            </div>
+
+            <div class="str-row">
+                <label class="field str-field">
+                    <span>Sell-Through Rate (%)</span>
+                    <input type="number" id="f-str" step="0.1" min="0" max="100" placeholder="Auto" class="mono">
+                </label>
+                <div class="str-badge-wrap">
+                    <span id="str-hint" class="str-hint">Auto-calculated from Sold &amp; Active</span>
+                </div>
+            </div>
+
+            <div class="selectors-grid-2">
+                <label class="field">
+                    <span>Device Type</span>
+                    <select id="f-type">
+                        <option value="Laptop">Laptop</option>
+                        <option value="Chromebook">Chromebook</option>
+                        <option value="Toughbook">Toughbook</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Make</span>
+                    <select id="f-make">
+                        <option value="Dell">Dell</option>
+                        <option value="HP">HP</option>
+                        <option value="Lenovo">Lenovo</option>
+                        <option value="Apple">Apple</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </label>
+            </div>
+        </section>
+    </main>
+
+    <script src="../utils/storage.js"></script>
+    <script src="popup.js"></script>
+</body>
+</html>

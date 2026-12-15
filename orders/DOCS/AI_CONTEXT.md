@@ -11,7 +11,7 @@ Welcome! This document provides the architectural and styling patterns for the *
 - **Param**: It handles routing using `$_GET['view']` (default is `customer_registry.php`).
 - **Mapping**: The `$routes` array maps the requested view key to a specific file in `prod/pages/` and a dedicated stylesheet in `prod/assets/styles/`.
 - **Script Autoloading**: `prod/index.php` automatically inserts CSS and JS files matching the active route, reducing manual header/footer dependencies.
-- **RBAC**: Access is validated in `prod/core/auth.php`. Non-Admin roles (e.g., Operator) are forced to default to the `warehouse` view.
+- **RBAC & Return-to-Origin Login**: Access is validated in `orders/core/auth.php`, which delegates to global `AuthGuard::check()` (preserving `return_url` on redirect and returning `401` JSON for `/api/`). Non-Admin roles (e.g., Operator) are restricted to allowed views in `orders/index.php`. `orders/core/login.php` and `orders/core/logout.php` use `AuthGuard::resolveReturnUrl()` / `sanitizeReturnUrl()` to return users to their exact originating location instead of forcing `/orders`.
 
 ### 2. Universal Real-Time Multi-User AJAX Synchronization (`AppSync` & `ApiResponse`)
 - **Architecture Standard**: Standardized on two decoupled engines:
@@ -105,7 +105,9 @@ Many warehouse managers perform hardware audits using iPads. To prevent styling 
 ---
 
 ## 📈 Trends Center Architecture & Rules (`view=trends`)
-- **Model Demand Velocity Table Order**: The column order must strictly be: `Rank/Customer`, `Brand`, `Model`, `Avg Price`, `Details`, `Latest Sold/Customer Order`, `Units Sold`. Avg Price must always appear before Details.
+- **Model Demand Velocity Table Order & Exact Pricing (Do Not Touch)**:
+  - The column order must strictly be: `Rank/Customer`, `Brand`, `Model`, `Avg Price`, `Details`, `Latest Sold/Customer Order`, `Units Sold`. The header must remain labeled `Avg Price` and appear before `Details`.
+  - **No Price Averaging**: In `trends_data.php`, **NEVER use `AVG(items.unit_price)`**. Rows MUST group by `COALESCE(items.customer_id, orders.customer_id)`, item details (`brand, model, series, cpu, description, notes`), and `ROUND(items.unit_price, 0)`, displaying `MAX(ROUND(items.unit_price, 2)) as avg_price`. Only combine orders when customer, item, and whole-dollar price match.
 - **Chart.js Instance Lifecycle**: Always destroy active chart instances (`Chart.getChart('aspChart')`, `Chart.getChart('valuationChart')`, `Chart.getChart('comboPricingChart')`, `Chart.getChart('cpuBrandChart')`) before initializing new instances to prevent canvas collision errors upon tab activation and theme changes.
 - **Tab State & Filter Persistence**: Tab navigation must sync with `sessionStorage` (`trends_active_tab`) and the URL search parameter (`?view=trends&tab=...`). Changing the date filter dropdown must invoke `applyTrendsFilter()` to preserve the user's active tab.
 - **Dual-Axis Performance Model & View Switcher (Phase 3)**:
@@ -151,7 +153,9 @@ Many warehouse managers perform hardware audits using iPads. To prevent styling 
 ---
 
 ## 🔍 Token-Saving Shortcuts for AI Agents
-- **Working Zones Grid**: `warehouse.php` implements a drill-down architecture where parent zones control the sub-locations visible. Use the state parameters `sector` and `active_zone_name` to filter and render sub-locations.
+- **Working Zones Grid & Smart Inventory Finder (`view=warehouse`)**: `warehouse.php` implements a drill-down architecture where parent zones control the sub-locations visible (`sector`, `active_zone_name`). On the root gate view (`!$selected_loc && !$active_zone_name`), `smart_finder_panel.php` + `warehouse_smart_finder.js` + `api/warehouse_smart_finder.php` render a full-width keyboard-first smart spreadsheet directly below **Select Working Zone**, combined with the upgraded `inventory_modal.php` + `warehouse_inventory.js` + `api/warehouse_shelf_audit.php` (Rapid Inbound Intake with dynamic 4-sector specs, Smart Inferred Pricing, Auto-Consolidate, and Dynamic Any-Shelf Audit & Reconciliation).
+- **Floating Cell Editor & Global `style.css` Gotcha**: `orders/assets/styles/style.css` sets global `th { display: none }`, `table { margin-top: -16px }`, `tr:hover td { transform: scale(1.01) }`, and filled-input green checkmark SVGs (`padding-right: 44px`). Smart Finder neutralizes all of these in `warehouse.css`, enforces `.smart-finder-panel [hidden] { display: none !important }`, and uses a viewport-clamped Floating Cell Editor (`#sf-cell-popover`) for cramped/small screens.
+- **Case-Safe Location Joins**: Always join `inventory` to `locations` using exact primary-key match (`LEFT JOIN locations l ON i.location_code = l.location_code`), not `LOWER(...) = LOWER(...)`, because legacy `locations` can hold case-variant codes (`M-3` vs `m-3`). Deduplicate facet maps case-insensitively in PHP.
 - **CPU pricing popups**: `trends.php` uses companion JS functions `openCpuPricingModal` and `openOrderPreviewModal` that query standard AJAX endpoints. Keep dialog HTML blocks at the bottom of the PHP file layout.
 - **Config & DB Check**: Look directly at `prod/core/database.php` and `prod/core/Schema.php` for table blueprints and schema changes.
 - **Pathing reference**: Relative path references are calculated relative to `prod/index.php`. Use `__DIR__` in PHP includes to ensure correct file inclusion.

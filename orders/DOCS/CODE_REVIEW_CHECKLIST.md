@@ -32,7 +32,7 @@ This checklist must be used to evaluate all code changes and contributions to th
 - [ ] **Design Tokens**: Do CSS properties use variables from `prod/assets/styles/style.css` (HSL variables, glassmorphic filters)?
 - [ ] **Camera Viewfinder**: Does camera streaming gracefully fall back to file picker if `getUserMedia` fails or permissions are denied? Are video tracks properly stopped (`track.stop()`) on modal close?
 - [ ] **Hover Actions**: Ensure critical actions (edit, delete, save, print) do not depend on mouse-hover effects. All tools must be directly accessible on mobile touchscreens.
-- [ ] **Trends Table Column Ordering**: In the Model Demand Velocity table (`trends_tab_velocity.php`), verify that the **Avg Price** column is placed **BEFORE** the **Details** column. Never invert this order.
+- [ ] **Trends Table Column Ordering & Exact Pricing**: In `trends_tab_velocity.php`, keep the **`Avg Price`** header **BEFORE** **`Details`**. In `trends_data.php`, verify the velocity query NEVER uses `AVG(items.unit_price)` and groups by customer + item + `ROUND(items.unit_price, 0)`.
 - [ ] **Chart.js Hidden Canvas Lifecycle**: When initializing or re-rendering Chart.js instances inside tabbed interfaces (e.g. Trends tabs), always verify if an instance already exists via `Chart.getChart(id)` and destroy it before instantiating. When switching tabs, dispatch chart initialization with a ~50ms timeout to allow DOM reflow from `display: none`.
 - [ ] **Dual-Axis Performance Mode Switcher**: Ensure mode toggling (`setPricingChartViewMode`) smoothly shows/hides `#pricingSplitViewContainer` and `#pricingComboViewContainer`, updates active toggle buttons, and persists to `sessionStorage` (`pricing_chart_view_mode`).
 - [ ] **Live Matrix Inline Save Feedback**: Verify that inline matrix edits in `b2b_untested_matrix.php` and `tested_market_tab.php` trigger `showMatrixSaveToast()` and animate the modified cell with `.cell-saved-pulse`.
@@ -44,7 +44,7 @@ This checklist must be used to evaluate all code changes and contributions to th
 ---
 
 ## 4. Code Quality & Portability
-- [ ] **Frameworks**: Did you write logic using pure Vanilla PHP 8+ and Vanilla JS? Do not introduce libraries like TailwindCSS, React, or jQuery.
+- [ ] **Frameworks & PHP 8.0 Compatibility**: Did you write logic using pure Vanilla PHP 8.0+ (XAMPP runs PHP 8.0.30 — avoid unguarded PHP 8.1+ features like `array_is_list()`) and Vanilla JS? Do not introduce libraries like TailwindCSS, React, or jQuery.
 - [ ] **Absolute Inclusion Paths**: Are all PHP inclusion statements structured using `__DIR__` to prevent path failures?
 - [ ] **Asset Autoloading**: Do your view templates rely on the routing engine inside `prod/index.php` to autoload assets instead of manual headers/footers?
 
@@ -54,5 +54,5 @@ This checklist must be used to evaluate all code changes and contributions to th
 - [ ] **Mutations Tracking**: Did you trigger `Audit::log()` for sensitive mutations (creating customer profiles, deleting records, checking out manifest orders)?
 - [ ] **Numeric Sanitization**: Did you pass currency and number parameters through `Security::sanitize_float()` or `Security::sanitize_int()`?
 - [ ] **CSRF Safety**: Do form elements include the token snippet `<?= UI::csrf_field() ?>`? Are AJAX queries passing the token value?
-- [ ] **Access Gating**: Are view pages secured by inclusion of `core/auth.php`?
+- [ ] **Access Gating & Return-to-Origin**: Are view pages secured by `core/auth.php` (`AuthGuard::check()`), preserving `return_url` across login/logout without open redirects and returning `401` JSON for `/api/`?
 - [ ] **Database Protections**: Are direct downloads of `.db` files blocked inside `db/` and `prod/` via `.htaccess` records?

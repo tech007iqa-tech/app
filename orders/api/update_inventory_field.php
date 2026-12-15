@@ -3,6 +3,10 @@
 require_once __DIR__ . '/../core/ApiResponse.php';
 require_once __DIR__ . '/../core/database.php';
 require_once __DIR__ . '/../core/Security.php';
+require_once __DIR__ . '/../core/Audit.php';
+if (file_exists(__DIR__ . '/../../labels/includes/audit.php')) {
+    require_once __DIR__ . '/../../labels/includes/audit.php';
+}
 
 ApiResponse::requireAuth();
 
@@ -49,7 +53,7 @@ try {
         } elseif ($field === 'location_code') {
             $value = trim($value);
             if (!empty($value)) {
-                $zone = trim($_POST['zone'] ?? '');
+                $zone = trim((string)($input['zone'] ?? ($_POST['zone'] ?? '')));
                 if (empty($zone)) {
                     if (preg_match('/^(?:Zone\s*[-_]?)?([a-zA-Z0-9]+)/iu', $value, $matches)) {
                         $prefix = strtoupper($matches[1]);
@@ -93,22 +97,53 @@ try {
         $stmt->execute([$specs_json_updated, $current_user, $item_id]);
     }
 
-    // Fetch new totals
-    $stmt_info = $conn_wh->prepare("SELECT sector, location_code FROM inventory WHERE id = ?");
+    // Fetch new totals and resolved working zone
+    $stmt_info = $conn_wh->prepare("
+        SELECT i.sector, i.location_code, COALESCE(NULLIF(TRIM(l.working_zone_name), ''), 'General') AS working_zone_name
+        FROM inventory i
+        LEFT JOIN locations l ON i.location_code = l.location_code
+        WHERE i.id = ?
+    ");
     $stmt_info->execute([$item_id]);
     $item_info = $stmt_info->fetch(PDO::FETCH_ASSOC);
 
     $total_units = 0;
+    $resolved_zone = 'General';
     if ($item_info) {
+        $resolved_zone = $item_info['working_zone_name'] ?: 'General';
         $stmt_total = $conn_wh->prepare("SELECT SUM(quantity) FROM inventory WHERE sector = ? AND location_code = ?");
         $stmt_total->execute([$item_info['sector'], $item_info['location_code']]);
         $total_units = $stmt_total->fetchColumn() ?: 0;
     }
 
+    // Audit trail for warehouse inventory mutation
+    Audit::log(
+        'UPDATE_INVENTORY_FIELD',
+        (string)$item_id,
+        json_encode(['field' => $field, 'value' => $value, 'location_code' => $item_info['location_code'] ?? '']),
+        'warehouse'
+    );
+    if (function_exists('log_audit_event')) {
+        try {
+            log_audit_event(
+                Database::audit(),
+                $current_user,
+                $item_id,
+                'WAREHOUSE_FIELD_UPDATE',
+                "Updated {$field} on inventory #{$item_id}",
+                null,
+                ['field' => $field, 'value' => $value]
+            );
+        } catch (Exception $auditEx) {
+            // Non-blocking audit mirror
+        }
+    }
+
     ApiResponse::success([
         'new_total' => $total_units,
         'field' => $field,
-        'value' => $value
+        'value' => $value,
+        'working_zone_name' => $resolved_zone
     ], 'Field updated successfully.');
 } catch (Exception $e) {
     ApiResponse::error($e->getMessage(), 500);

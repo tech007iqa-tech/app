@@ -302,6 +302,9 @@ if (empty($clean_zone_names)) $clean_zone_names = ['General'];
         <!-- Root Gate View (Zones / All Locations Toggle) -->
         <?php include __DIR__ . '/partials/warehouse/gate_view.php'; ?>
 
+        <!-- Smart Inventory Finder Panel (Keyboard-First Spreadsheet across all Zones) -->
+        <?php include __DIR__ . '/partials/warehouse/smart_finder_panel.php'; ?>
+
     <?php else: ?>
         <!-- Single Shelf or Global View -->
         <div class="sector-nav">

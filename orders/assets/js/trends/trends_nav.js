@@ -282,7 +282,7 @@ function sortTable(tableId, colIndex, type) {
         let currentType = type;
 
         if (tableId === 'table-velocity') {
-            if (colIndex === 0) {
+            if (colIndex === 1) {
                 if (isSearchActive) {
                     currentType = 'str';
                     const buyerA = cellA.querySelector('.buyer-cell');
@@ -296,7 +296,7 @@ function sortTable(tableId, colIndex, type) {
                     valA = rankA ? rankA.textContent.trim().replace('#', '') : '';
                     valB = rankB ? rankB.textContent.trim().replace('#', '') : '';
                 }
-            } else if (colIndex === 5) {
+            } else if (colIndex === 6) {
                 if (isSearchActive) {
                     currentType = 'str';
                     const orderA = cellA.querySelector('.order-cell');
@@ -426,13 +426,13 @@ function exportDemandVelocityCSV() {
         const cpu = tr.getAttribute('data-cpu') || '';
 
         const cells = tr.querySelectorAll('td');
-        if (cells.length < 7) return;
+        if (cells.length < 8) return;
 
-        const buyer = cells[0].querySelector('.buyer-cell')?.textContent.trim() || '';
-        const avgPrice = cells[3].getAttribute('data-sort-val') || '';
-        const dateVal = cells[5].getAttribute('data-sort-val') || '';
-        const units = cells[6].getAttribute('data-sort-val') || '';
-        const orderIds = cells[5].querySelector('.order-cell')?.textContent.trim() || '';
+        const dateVal = cells[0].getAttribute('data-sort-val') || '';
+        const buyer = cells[1].querySelector('.buyer-cell')?.textContent.trim() || '';
+        const avgPrice = cells[2].getAttribute('data-sort-val') || '';
+        const orderIds = cells[6].querySelector('.order-cell')?.textContent.trim() || '';
+        const units = cells[7].getAttribute('data-sort-val') || '';
 
         csv += `${exportIndex++},${sanitize(brand)},${sanitize(model)},${sanitize(series)},${sanitize(cpu)},${sanitize('$' + parseFloat(avgPrice || 0).toFixed(2))},${sanitize(units)},${sanitize(dateVal)},${sanitize(buyer)},${sanitize(orderIds)}\n`;
     });
