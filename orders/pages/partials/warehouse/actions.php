@@ -496,41 +496,72 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
     }
 
     if ($_POST['action'] === 'rename_working_zone' && isset($_POST['old_zone_name']) && isset($_POST['new_zone_name'])) {
-        $old_zone = $_POST['old_zone_name'];
-        $new_zone = trim($_POST['new_zone_name']);
+        $old_zone = trim((string)$_POST['old_zone_name']);
+        $new_zone = trim((string)$_POST['new_zone_name']);
+        $display_title = trim((string)($_POST['display_title'] ?? ''));
+        $description = trim((string)($_POST['description'] ?? ''));
 
         if (!empty($new_zone)) {
             $conn_wh->beginTransaction();
             try {
-                // Check if the new working zone name already exists
-                $stmt_check = $conn_wh->prepare("SELECT COUNT(*) FROM working_zones WHERE name = ?");
-                $stmt_check->execute([$new_zone]);
-                $exists = $stmt_check->fetchColumn() > 0;
+                if ($new_zone === $old_zone) {
+                    // Same zone code: ensure row exists and update human-readable title & description
+                    $stmt_ins = $conn_wh->prepare("INSERT OR IGNORE INTO working_zones (name, display_title, description) VALUES (?, ?, ?)");
+                    $stmt_ins->execute([$new_zone, $display_title, $description]);
 
-                if ($exists) {
-                    // Merge: If target zone exists, we update locations' working_zone_name to the new zone
-                    $stmt_loc = $conn_wh->prepare("UPDATE locations SET working_zone_name = ? WHERE working_zone_name = ?");
-                    $stmt_loc->execute([$new_zone, $old_zone]);
+                    $stmt = $conn_wh->prepare("UPDATE working_zones SET display_title = ?, description = ? WHERE name = ?");
+                    $stmt->execute([$display_title, $description, $new_zone]);
+                    $msg = "working_zone_updated";
+                } else {
+                    // Check if the new working zone name already exists
+                    $stmt_check = $conn_wh->prepare("SELECT COUNT(*) FROM working_zones WHERE name = ?");
+                    $stmt_check->execute([$new_zone]);
+                    $exists = $stmt_check->fetchColumn() > 0;
 
-                    // Delete the old working zone as it's now empty/merged
-                    if ($new_zone !== $old_zone) {
+                    if ($exists) {
+                        // Merge: move locations to target zone, update target metadata if provided, remove old zone
+                        $stmt_loc = $conn_wh->prepare("UPDATE locations SET working_zone_name = ? WHERE working_zone_name = ?");
+                        $stmt_loc->execute([$new_zone, $old_zone]);
+
+                        if ($display_title !== '' || $description !== '') {
+                            $stmt_meta = $conn_wh->prepare("UPDATE working_zones SET display_title = COALESCE(NULLIF(?, ''), display_title), description = COALESCE(NULLIF(?, ''), description) WHERE name = ?");
+                            $stmt_meta->execute([$display_title, $description, $new_zone]);
+                        }
+
                         $stmt_del = $conn_wh->prepare("DELETE FROM working_zones WHERE name = ?");
                         $stmt_del->execute([$old_zone]);
-                    }
-                    $msg = "working_zone_merged";
-                } else {
-                    // Rename: normal update of the working zone name
-                    $stmt = $conn_wh->prepare("UPDATE working_zones SET name = ? WHERE name = ?");
-                    $stmt->execute([$new_zone, $old_zone]);
+                        $msg = "working_zone_merged";
+                    } else {
+                        // Rename: update working zone code + title + description and repoint locations
+                        $stmt_old_exists = $conn_wh->prepare("SELECT COUNT(*) FROM working_zones WHERE name = ?");
+                        $stmt_old_exists->execute([$old_zone]);
+                        if ($stmt_old_exists->fetchColumn() > 0) {
+                            $stmt = $conn_wh->prepare("UPDATE working_zones SET name = ?, display_title = ?, description = ? WHERE name = ?");
+                            $stmt->execute([$new_zone, $display_title, $description, $old_zone]);
+                        } else {
+                            $stmt = $conn_wh->prepare("INSERT INTO working_zones (name, display_title, description) VALUES (?, ?, ?)");
+                            $stmt->execute([$new_zone, $display_title, $description]);
+                        }
 
-                    // Update locations pointing to the old zone name
-                    $stmt_loc = $conn_wh->prepare("UPDATE locations SET working_zone_name = ? WHERE working_zone_name = ?");
-                    $stmt_loc->execute([$new_zone, $old_zone]);
-                    $msg = "working_zone_updated";
+                        $stmt_loc = $conn_wh->prepare("UPDATE locations SET working_zone_name = ? WHERE working_zone_name = ?");
+                        $stmt_loc->execute([$new_zone, $old_zone]);
+                        $msg = "working_zone_updated";
+                    }
+                }
+
+                if (class_exists('Audit')) {
+                    Audit::log('UPDATE_WORKING_ZONE', $new_zone, json_encode([
+                        'old_name' => $old_zone,
+                        'new_name' => $new_zone,
+                        'display_title' => $display_title,
+                        'description' => $description,
+                        'result' => $msg
+                    ]), 'warehouse');
                 }
 
                 $conn_wh->commit();
-                header("Location: index.php?view=warehouse&sector=" . urlencode($selected_sector) . "&msg=" . $msg);
+                $redirect_zone = !empty($_POST['return_to_zone']) ? "&zone=" . urlencode($new_zone) : "";
+                header("Location: index.php?view=warehouse&sector=" . urlencode($selected_sector) . $redirect_zone . "&msg=" . $msg);
                 exit();
             } catch (Exception $e) {
                 $conn_wh->rollBack();

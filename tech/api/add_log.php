@@ -110,6 +110,12 @@ try {
                         (strcasecmp(trim($existing_label['os_version'] ?? ''), $os) === 0);
             $cpu_gen_match = (empty($existing_label['cpu_gen']) && empty($cpu_gen)) || 
                              (strcasecmp(trim($existing_label['cpu_gen'] ?? ''), $cpu_gen) === 0);
+            $existing_bat = ($existing_label['battery'] === null || $existing_label['battery'] === '') ? null : (int)$existing_label['battery'];
+            $battery_match = ($existing_bat === $battery_int);
+            $bios_match = (empty($existing_label['bios_state']) && empty($bios_state)) ||
+                          (strcasecmp(trim($existing_label['bios_state'] ?? ''), $bios_state) === 0);
+            $gpu_match = (empty($existing_label['gpu']) && empty($gpu)) ||
+                         (strcasecmp(trim($existing_label['gpu'] ?? ''), $gpu) === 0);
 
             $specs_match = (
                 strcasecmp(trim($existing_label['brand'] ?? ''), $make) === 0 &&
@@ -119,7 +125,10 @@ try {
                 strcasecmp(trim($existing_label['ram'] ?? ''), $ram) === 0 &&
                 strcasecmp(trim($existing_label['storage'] ?? ''), $storage) === 0 &&
                 $os_match &&
-                $cpu_gen_match
+                $cpu_gen_match &&
+                $battery_match &&
+                $bios_match &&
+                $gpu_match
             );
 
             if (!$specs_match) {
@@ -162,18 +171,33 @@ try {
                     LOWER(TRIM(COALESCE(os_version, ''))) = LOWER(TRIM(:os))
                     OR (:os = '' AND (os_version IS NULL OR os_version = ''))
                   )
+              AND (
+                    LOWER(TRIM(COALESCE(gpu, ''))) = LOWER(TRIM(:gpu))
+                    OR (:gpu = '' AND (gpu IS NULL OR gpu = ''))
+                  )
+              AND (
+                    LOWER(TRIM(COALESCE(bios_state, ''))) = LOWER(TRIM(:bios_state))
+                    OR (:bios_state = '' AND (bios_state IS NULL OR bios_state = ''))
+                  )
+              AND (
+                    (:battery IS NULL AND battery IS NULL)
+                    OR (:battery IS NOT NULL AND battery = :battery)
+                  )
             ORDER BY id ASC
             LIMIT 1
         ");
         $stmt_spec->execute([
-            ':brand'     => $make,
-            ':model'     => $model,
-            ':series'    => $series,
-            ':cpu_gen'   => $cpu_gen,
-            ':cpu_specs' => $cpu_specs,
-            ':ram'       => $ram,
-            ':storage'   => $storage,
-            ':os'        => $os
+            ':brand'      => $make,
+            ':model'      => $model,
+            ':series'     => $series,
+            ':cpu_gen'    => $cpu_gen,
+            ':cpu_specs'  => $cpu_specs,
+            ':ram'        => $ram,
+            ':storage'    => $storage,
+            ':os'         => $os,
+            ':gpu'        => $gpu,
+            ':bios_state' => $bios_state,
+            ':battery'    => $battery_int
         ]);
         $existing_label = $stmt_spec->fetch(PDO::FETCH_ASSOC);
         if ($existing_label) {

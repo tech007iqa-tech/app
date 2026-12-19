@@ -3,25 +3,46 @@
  * Handles Working Zone and Shelf renaming dialogs, status creation, sticky scroll sync, and photo hover previews.
  */
 
-function openRenameWorkingZoneModal(wzData) {
-    const name = wzData.name;
+function openRenameWorkingZoneModal(wzData, focusField = 'name') {
+    const name = wzData.name || '';
+    const displayTitle = wzData.display_title || '';
+    const description = wzData.description || '';
     const oldInput = document.getElementById('rename-old-zone-name');
     const deleteInput = document.getElementById('delete-working-zone-name');
     const newInput = document.getElementById('rename-new-zone-name');
+    const titleInput = document.getElementById('rename-zone-title');
+    const descInput = document.getElementById('rename-zone-description');
     const modal = document.getElementById('rename-working-zone-modal');
 
     if (oldInput) oldInput.value = name;
     if (deleteInput) deleteInput.value = name;
     if (newInput) newInput.value = name;
+    if (titleInput) titleInput.value = displayTitle;
+    if (descInput) descInput.value = description;
 
     if (modal) modal.style.display = 'flex';
-    if (newInput) newInput.focus();
+    if (focusField === 'description' && descInput) {
+        descInput.focus();
+    } else if (focusField === 'title' && titleInput) {
+        titleInput.focus();
+    } else if (newInput) {
+        newInput.focus();
+    }
 }
 
 function closeRenameWorkingZoneModal() {
     const modal = document.getElementById('rename-working-zone-modal');
     if (modal) modal.style.display = 'none';
 }
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('rename-working-zone-modal');
+        if (modal && modal.style.display === 'flex') {
+            closeRenameWorkingZoneModal();
+        }
+    }
+});
 
 async function submitRenameWorkingZoneAjax(e) {
     e.preventDefault();
@@ -33,7 +54,7 @@ async function submitRenameWorkingZoneAjax(e) {
 
     if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerHTML = 'Updating...';
+        submitBtn.innerHTML = 'Saving...';
     }
 
     try {
@@ -59,7 +80,7 @@ async function submitRenameWorkingZoneAjax(e) {
     } finally {
         if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = 'Update Zone';
+            submitBtn.innerHTML = 'Save Zone';
         }
     }
 }

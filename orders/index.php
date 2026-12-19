@@ -379,6 +379,24 @@ $page_content = ob_get_clean();
             <?php endif; ?>
         </nav>
 
+        <?php if ($active_key === 'inbound'): ?>
+        <!-- Inbound Terminal Host Connection & Sync Bar -->
+        <div id="inbound-host-toolbar" class="inbound-host-toolbar" aria-label="Inbound Server Connection">
+            <button type="button" id="inbound-conn-pill" class="inbound-conn-pill is-checking" onclick="InboundHost.openModal()" title="Configure Inbound Terminal Host URL">
+                <span class="inbound-conn-dot" aria-hidden="true"></span>
+                <span id="inbound-conn-label">Checking host…</span>
+            </button>
+            <button type="button" id="btn-inbound-sync" class="inbound-toolbar-btn" onclick="InboundHost.syncNow()" title="Test connection and sync committed rows">
+                <span id="inbound-sync-icon">↻</span>
+                <span>Sync</span>
+            </button>
+            <button type="button" id="btn-inbound-host-settings" class="inbound-toolbar-btn inbound-toolbar-btn-settings" onclick="InboundHost.openModal()" title="Set remote sampleWHdata server URL">
+                <span>⚙</span>
+                <span>Host</span>
+            </button>
+        </div>
+        <?php endif; ?>
+
         <!-- Consolidated Hamburger Navigation Menu -->
         <div class="nav-hamburger-container" style="position: relative; z-index: 100;">
             <button type="button" class="btn-hamburger" onclick="toggleNavDropdown(event)" aria-label="Toggle navigation menu" style="width: 44px; height: 40px; border-radius: 12px; background: white; border: 1px solid var(--border-color); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; transition: all 0.2s; box-shadow: var(--shadow-sm);">

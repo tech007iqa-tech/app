@@ -107,6 +107,8 @@ class Schema {
             'working_zones' => "CREATE TABLE IF NOT EXISTS working_zones (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL UNIQUE,
+                display_title TEXT DEFAULT '',
+                description TEXT DEFAULT '',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )",
             'pricing_rules' => "CREATE TABLE IF NOT EXISTS pricing_rules (
@@ -968,6 +970,19 @@ class Schema {
             }
             $conn->exec("CREATE INDEX IF NOT EXISTS idx_locations_zone ON locations(working_zone_name, location_code)");
             $conn->exec("CREATE INDEX IF NOT EXISTS idx_locations_archived ON locations(is_archived, working_zone_name)");
+        }
+
+        if ($db_name === 'warehouse' && $table === 'working_zones') {
+            $cols = array_column(
+                $conn->query("PRAGMA table_info(working_zones)")->fetchAll(PDO::FETCH_ASSOC),
+                'name'
+            );
+            if (!in_array('display_title', $cols)) {
+                $conn->exec("ALTER TABLE working_zones ADD COLUMN display_title TEXT DEFAULT ''");
+            }
+            if (!in_array('description', $cols)) {
+                $conn->exec("ALTER TABLE working_zones ADD COLUMN description TEXT DEFAULT ''");
+            }
         }
 
         if ($db_name === 'warehouse' && $table === 'inventory_move_logs') {

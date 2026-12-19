@@ -8,7 +8,14 @@ class Config
 
     public function __construct()
     {
-        $this->configFile = dirname(dirname(__DIR__)) . '/db/config.json';
+        $parentConfig = dirname(dirname(__DIR__)) . '/db/config.json';
+        $hasParentCore = file_exists(dirname(dirname(__DIR__)) . '/core/Auth.php');
+        if ($hasParentCore && (file_exists($parentConfig) || is_dir(dirname($parentConfig)))) {
+            $this->configFile = $parentConfig;
+        } else {
+            // Standalone / moved to another LAN workstation: store config locally inside sampleWHdata/
+            $this->configFile = dirname(__DIR__) . '/config.json';
+        }
         $this->dictFile = dirname(__DIR__) . '/dictionary.json';
     }
 

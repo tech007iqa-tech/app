@@ -18,17 +18,30 @@
 
     <?php foreach ($working_zones as $wz):
         $wz_name = $wz['name'];
+        $wz_title = trim((string)($wz['display_title'] ?? ''));
+        $wz_desc = trim((string)($wz['description'] ?? ''));
         $wz_locations = (int) ($wz['location_count'] ?? 0);
         $wz_items = (int) ($wz['total_items'] ?? 0);
         $has_alerts = (int) ($wz['alert_count'] ?? 0) > 0;
+        $wz_search_blob = strtolower(trim($wz_name . ' ' . $wz_title . ' ' . $wz_desc));
+        $wz_tooltip = 'Open Zone ' . $wz_name
+            . ($wz_title !== '' ? ' — ' . $wz_title : '')
+            . ($wz_desc !== '' ? "\n" . $wz_desc : '')
+            . ' (Hold to Compare)';
+        $wz_json = htmlspecialchars(json_encode([
+            'name' => $wz_name,
+            'display_title' => $wz_title,
+            'description' => $wz_desc
+        ]), ENT_QUOTES, 'UTF-8');
         ?>
         <div class="loc-item-wrapper zone-card-wrapper" data-zone="<?= htmlspecialchars($wz_name) ?>" style="position:relative;">
             <a href="index.php?view=warehouse&sector=<?= urlencode($selected_sector) ?>&zone=<?= urlencode($wz_name) ?>"
                 class="loc-item gate-loc-item gate-zone-card" 
                 data-loc-name="<?= htmlspecialchars(strtolower($wz_name)) ?>"
                 data-zone-name="<?= htmlspecialchars($wz_name) ?>"
+                data-search-text="<?= htmlspecialchars($wz_search_blob) ?>"
                 data-status="<?= $has_alerts ? 'audit' : 'working' ?>" data-count="<?= $wz_locations ?>"
-                title="Open Zone <?= htmlspecialchars($wz_name) ?> (Hold to Compare)">
+                title="<?= htmlspecialchars($wz_tooltip) ?>">
                 
                 <!-- Multi-select checkbox indicator for compare mode -->
                 <div class="zone-compare-select-indicator" title="Select for comparison">
@@ -40,9 +53,14 @@
                 </div>
                 <span class="loc-icon"><small>☷</small></span>
                 <span class="loc-name"><?= htmlspecialchars($wz_name) ?></span>
+                <?php if ($wz_title !== ''): ?>
+                    <span class="zone-card-title" style="font-size:0.68rem; font-weight:700; color:#2563eb; line-height:1.2; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 4px;" title="<?= htmlspecialchars($wz_title) ?>">
+                        <?= htmlspecialchars($wz_title) ?>
+                    </span>
+                <?php endif; ?>
                 <div style="font-size:0.7rem; color:#94a3b8; font-weight:700;"><?= number_format($wz_items) ?> Items</div>
             </a>
-            <button type="button" onclick='openRenameWorkingZoneModal(<?= json_encode($wz) ?>)'
+            <button type="button" onclick="openRenameWorkingZoneModal(<?= $wz_json ?>)"
                 class="btn-rename-zone" title="Edit Working Zone">✏️</button>
         </div>
     <?php endforeach; ?>

@@ -205,6 +205,11 @@ async function submitToCSV() {
 
         if (result.success) {
             showToast(`${payload.length} rows committed to database successfully!`, 'success');
+            if (window.parent && window.parent !== window) {
+                try {
+                    window.parent.postMessage({ type: 'INBOUND_COMMITTED_NOTIFY', count: payload.length }, '*');
+                } catch (e) {}
+            }
             checkedRows.forEach(tr => tr.remove());
 
             const tbody = document.getElementById('audit-table-body');

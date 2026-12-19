@@ -410,6 +410,27 @@ const Grid = {
 
         try {
             window.showToast?.('Exporting to warehouse import...', 'success');
+
+            // Detect cross-origin parent frame (when sampleWHdata runs on another LAN PC embedded inside Main Server)
+            let isCrossOriginParent = false;
+            if (window.parent && window.parent !== window) {
+                try {
+                    isCrossOriginParent = window.parent.location.origin !== window.location.origin;
+                } catch (secErr) {
+                    isCrossOriginParent = true;
+                }
+            }
+
+            if (isCrossOriginParent) {
+                window.parent.postMessage({
+                    type: 'INBOUND_SEND_WAREHOUSE_CSV',
+                    csv: csvContent,
+                    filename: 'temp_import.csv'
+                }, '*');
+                window.showToast?.('Sending CSV to Main Warehouse Server...', 'success');
+                return;
+            }
+
             const blob = new Blob([csvContent], { type: 'text/csv' });
             const file = new File([blob], 'temp_import.csv', { type: 'text/csv' });
 

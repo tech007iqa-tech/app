@@ -149,7 +149,7 @@ try {
             ]);
             $final_label_id = $current_label_id;
         } else {
-            // Other logs share this label or no label exists: match exact specs (including CPU & OS) or create a new label
+            // Other logs share this label or no label exists: match exact specs (including CPU, OS, Battery, BIOS, GPU) or create a new label
             $stmt_spec = $conn_labels->prepare("
                 SELECT id FROM items
                 WHERE LOWER(TRIM(brand)) = LOWER(TRIM(:brand))
@@ -160,17 +160,26 @@ try {
                   AND (LOWER(TRIM(COALESCE(ram, ''))) = LOWER(TRIM(:ram)) OR (:ram = '' AND (ram IS NULL OR ram = '')))
                   AND (LOWER(TRIM(COALESCE(storage, ''))) = LOWER(TRIM(:storage)) OR (:storage = '' AND (storage IS NULL OR storage = '')))
                   AND (LOWER(TRIM(COALESCE(os_version, ''))) = LOWER(TRIM(:os)) OR (:os = '' AND (os_version IS NULL OR os_version = '')))
+                  AND (LOWER(TRIM(COALESCE(gpu, ''))) = LOWER(TRIM(:gpu)) OR (:gpu = '' AND (gpu IS NULL OR gpu = '')))
+                  AND (LOWER(TRIM(COALESCE(bios_state, ''))) = LOWER(TRIM(:bios_state)) OR (:bios_state = '' AND (bios_state IS NULL OR bios_state = '')))
+                  AND (
+                        (:battery IS NULL AND battery IS NULL)
+                        OR (:battery IS NOT NULL AND battery = :battery)
+                      )
                 ORDER BY id ASC LIMIT 1
             ");
             $stmt_spec->execute([
-                ':brand'     => $make,
-                ':model'     => $model,
-                ':series'    => $series,
-                ':cpu_specs' => $label_cpu_specs,
-                ':cpu_gen'   => $cpu_gen,
-                ':ram'       => $ram,
-                ':storage'   => $storage,
-                ':os'        => $os
+                ':brand'      => $make,
+                ':model'      => $model,
+                ':series'     => $series,
+                ':cpu_specs'  => $label_cpu_specs,
+                ':cpu_gen'    => $cpu_gen,
+                ':ram'        => $ram,
+                ':storage'    => $storage,
+                ':os'         => $os,
+                ':gpu'        => $gpu,
+                ':bios_state' => $bios_state,
+                ':battery'    => $battery_int
             ]);
             $matched_id = $stmt_spec->fetchColumn();
 

@@ -195,7 +195,7 @@
 
     function buildSearchBlob(it) {
         return [
-            it.zone, it.location_code, it.sector, it.brand, it.model,
+            it.zone, it.zone_title, it.zone_description, it.location_code, it.sector, it.brand, it.model,
             it.series, it.cpu, it.gen, it.ram, it.storage, it.battery,
             it.condition, it.notes, it.gaming_category, it.type, it.voltage
         ].join(' ').toLowerCase();
@@ -314,6 +314,18 @@
         } else if (NUMERIC_FIELDS.has(term.field)) {
             const num = Number(item[term.field]) || 0;
             matched = matchNumericExpr(num, val);
+        } else if (term.field === 'zone') {
+            const zCode = String(item.zone || '').toLowerCase();
+            const zTitle = String(item.zone_title || '').toLowerCase();
+            const zDesc = String(item.zone_description || '').toLowerCase();
+            const parts = val.toLowerCase().split('|').filter(Boolean);
+            matched = parts.some(p => {
+                if (p.startsWith('=')) {
+                    const exact = p.slice(1);
+                    return zCode === exact || zTitle === exact;
+                }
+                return zCode.includes(p) || zTitle.includes(p) || zDesc.includes(p);
+            });
         } else {
             const itemVal = String(item[term.field] || '').toLowerCase();
             const parts = val.toLowerCase().split('|').filter(Boolean);

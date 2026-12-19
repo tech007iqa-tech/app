@@ -105,10 +105,11 @@ function filterGateLocations() {
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const wrapper = item.closest('.loc-item-wrapper') || item;
-        const locName = item.getAttribute('data-loc-name') || "";
-        const zoneName = item.getAttribute('data-zone-name') || "";
+        const locName = (item.getAttribute('data-loc-name') || "").toLowerCase();
+        const zoneName = (item.getAttribute('data-zone-name') || "").toLowerCase();
+        const searchText = (item.getAttribute('data-search-text') || "").toLowerCase();
 
-        if (locName.includes(filter) || zoneName.includes(filter)) {
+        if (locName.includes(filter) || zoneName.includes(filter) || searchText.includes(filter)) {
             wrapper.style.display = "";
             found++;
         } else {

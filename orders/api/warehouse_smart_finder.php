@@ -33,10 +33,13 @@ try {
             i.created_at,
             i.updated_at,
             COALESCE(NULLIF(TRIM(l.working_zone_name), ''), 'General') AS working_zone_name,
+            COALESCE(TRIM(wz.display_title), '') AS zone_title,
+            COALESCE(TRIM(wz.description), '') AS zone_description,
             COALESCE(NULLIF(TRIM(l.status), ''), 'Idle') AS location_status,
             COALESCE(l.is_archived, 0) AS is_archived
         FROM inventory i
         LEFT JOIN locations l ON i.location_code = l.location_code
+        LEFT JOIN working_zones wz ON COALESCE(NULLIF(TRIM(l.working_zone_name), ''), 'General') = wz.name
     ";
 
     $params = [];
@@ -138,6 +141,8 @@ try {
         $items[] = [
             'id' => (int)$row['id'],
             'zone' => $zone,
+            'zone_title' => trim((string)($row['zone_title'] ?? '')),
+            'zone_description' => trim((string)($row['zone_description'] ?? '')),
             'location_code' => $loc,
             'location_status' => trim((string)($row['location_status'] ?? 'Idle')),
             'is_archived' => (int)($row['is_archived'] ?? 0),

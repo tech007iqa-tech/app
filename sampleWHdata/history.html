@@ -60,7 +60,7 @@
         <h1><span>📜</span> Committed Intake History</h1>
         <div class="header-actions">
             <a href="audit.html" class="btn">↩ Back to Audit Terminal</a>
-            <a href="../orders/index.php?view=import_warehouse" class="btn btn-primary" style="background: var(--accent-purple); color: #fff; box-shadow: 0 0 20px rgba(197, 110, 240, 0.2);">📦 Upload to Warehouse Orders</a>
+            <a href="../orders/index.php?view=import_warehouse" class="btn btn-primary" onclick="if (window.parent && window.parent !== window) { try { if (window.parent.location.origin !== window.location.origin) { event.preventDefault(); window.parent.postMessage({ type: 'INBOUND_OPEN_IMPORT_WAREHOUSE' }, '*'); } } catch (e) { event.preventDefault(); window.parent.postMessage({ type: 'INBOUND_OPEN_IMPORT_WAREHOUSE' }, '*'); } }" style="background: var(--accent-purple); color: #fff; box-shadow: 0 0 20px rgba(197, 110, 240, 0.2);">📦 Upload to Warehouse Orders</a>
             <button class="btn btn-secondary" onclick="downloadHistoryCSV()">📥 Download CSV</button>
         </div>
     </header>

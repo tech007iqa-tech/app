@@ -17,6 +17,31 @@ $working_zones = $conn_wh->query("
     ORDER BY wz.name ASC
 ")->fetchAll(PDO::FETCH_ASSOC);
 
+// Resolve active working zone metadata (code, human-readable title, description)
+$active_zone_row = null;
+if ($active_zone_name) {
+    foreach ($working_zones as $wz_item) {
+        if (($wz_item['name'] ?? '') === $active_zone_name) {
+            $active_zone_row = $wz_item;
+            break;
+        }
+    }
+    if (!$active_zone_row) {
+        $active_zone_row = [
+            'name' => $active_zone_name,
+            'display_title' => '',
+            'description' => ''
+        ];
+    }
+}
+$active_zone_title = trim((string)($active_zone_row['display_title'] ?? ''));
+$active_zone_desc  = trim((string)($active_zone_row['description'] ?? ''));
+$active_zone_json  = $active_zone_row ? htmlspecialchars(json_encode([
+    'name' => $active_zone_row['name'] ?? $active_zone_name,
+    'display_title' => $active_zone_title,
+    'description' => $active_zone_desc
+]), ENT_QUOTES, 'UTF-8') : '{}';
+
 // Fetch archived locations
 try {
     $stmt_arch = $conn_wh->query("
@@ -40,10 +65,31 @@ try {
         <!-- OPTION 1: REGISTRATION / WORKING ZONE / ALL LOCATIONS -->
         <div class="gate-card main-gate">
             <div class="gate-header-bar" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px;">
-                <div>
+                <div style="flex: 1; min-width: 260px;">
                     <?php if ($active_zone_name): ?>
-                        <h2 style="font-weight:900; margin-bottom:4px;">Zone <?= htmlspecialchars($active_zone_name) ?> Shelves</h2>
-                        <p style="color:var(--text-secondary); font-size: 0.9rem;">Choose a shelf to register or edit stock in this zone.</p>
+                        <div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 6px;">
+                            <h2 style="font-weight:900; margin:0;">
+                                Zone <?= htmlspecialchars($active_zone_name) ?><?= $active_zone_title !== '' ? '' : ' Shelves' ?>
+                            </h2>
+                            <?php if ($active_zone_title !== ''): ?>
+                                <span class="zone-header-title" style="font-size: 1.05rem; font-weight: 800; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; padding: 3px 10px; border-radius: 999px;">
+                                    <?= htmlspecialchars($active_zone_title) ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($active_zone_desc !== ''): ?>
+                            <div class="zone-header-desc" style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.5; max-width: 780px; white-space: pre-line; background: #f8fafc; border-left: 3px solid #3b82f6; padding: 8px 12px; border-radius: 0 10px 10px 0;">
+                                <?= htmlspecialchars($active_zone_desc) ?>
+                            </div>
+                        <?php else: ?>
+                            <p style="color:var(--text-secondary); font-size: 0.9rem; margin: 0;">
+                                Choose a shelf to register or edit stock in this zone.
+                                <button type="button" onclick="openRenameWorkingZoneModal(<?= $active_zone_json ?>, 'description')"
+                                    style="background:none; border:none; color:#2563eb; font-weight:700; cursor:pointer; padding:4px 6px; font-size:0.85rem; text-decoration:underline; margin-left:4px;">
+                                    + Add title &amp; description
+                                </button>
+                            </p>
+                        <?php endif; ?>
                     <?php else: ?>
                         <h2 style="font-weight:900; margin-bottom:4px;">Select Working Zone</h2>
                         <p style="color:var(--text-secondary); font-size: 0.9rem;">Choose a zone or view all warehouse storage locations.</p>
@@ -130,6 +176,9 @@ try {
                     <span style="font-weight: 800; color: var(--text-main); font-size: 1.1rem;">
                         Zone: <?= htmlspecialchars($active_zone_name) ?>
                     </span>
+                    <button type="button" onclick="openRenameWorkingZoneModal(<?= $active_zone_json ?>, 'title')" class="btn-export" style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; font-weight: 700; display: inline-flex; width: auto; min-height: 40px; padding: 0 14px; border-radius: 10px; align-items: center; gap: 6px; cursor: pointer;" title="Edit Zone Code, Title &amp; Description">
+                        ✏️ Edit Zone Info
+                    </button>
                     <button type="button" onclick="document.getElementById('zone-photos-modal').style.display='flex'" class="btn-export" style="background: var(--accent-secondary); color: var(--text-main); border: 1px solid var(--border-color); display: inline-flex; width: auto; height: 36px; padding: 0 14px; border-radius: 10px; font-weight: 600; cursor: pointer; align-items: center; justify-content: center; gap: 6px;">
                         📸 View Zone Photos (<?= count($zone_photos) ?>)
                     </button>

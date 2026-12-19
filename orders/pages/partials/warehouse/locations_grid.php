@@ -39,18 +39,30 @@ $grid_id = $grid_id ?? 'gate-loc-grid';
     </div>
 
     <!-- Location Cards -->
+    <?php
+    $zone_meta_lookup = [];
+    if (!empty($working_zones) && is_array($working_zones)) {
+        foreach ($working_zones as $wz_m) {
+            if (!empty($wz_m['name'])) {
+                $zone_meta_lookup[$wz_m['name']] = trim(($wz_m['display_title'] ?? '') . ' ' . ($wz_m['description'] ?? ''));
+            }
+        }
+    }
+    ?>
     <?php foreach ($display_locs as $loc):
         $l_name = $loc['location_code'];
         $l_status = $loc['status'] ?? 'Idle';
         $l_color = $loc['status_color'] ?: '#94a3b8';
         $l_count = (int) ($loc['item_count'] ?? 0);
         $l_zone = $loc['working_zone_name'] ?? 'General';
+        $l_search_text = strtolower(trim($l_name . ' ' . $l_zone . ' ' . ($zone_meta_lookup[$l_zone] ?? '')));
         ?>
         <div class="loc-item-wrapper" style="position:relative;">
             <a href="index.php?view=warehouse&sector=<?= urlencode($selected_sector) ?>&loc=<?= urlencode($l_name) ?><?= !empty($active_zone_name) ? '&zone=' . urlencode($active_zone_name) : '' ?>"
                 class="loc-item gate-loc-item"
                 data-loc-name="<?= htmlspecialchars(strtolower($l_name)) ?>"
                 data-zone-name="<?= htmlspecialchars(strtolower($l_zone)) ?>"
+                data-search-text="<?= htmlspecialchars($l_search_text) ?>"
                 data-status="<?= htmlspecialchars(strtolower($l_status)) ?>"
                 data-count="<?= $l_count ?>"
                 title="<?= htmlspecialchars($l_name) ?> (<?= htmlspecialchars($l_zone) ?>) - <?= $l_count ?> Items">

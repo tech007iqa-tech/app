@@ -62,14 +62,42 @@ if ($log_id > 0) {
                     'description' => ($log_data['status'] === 'Good' ? 'Refurbished' : 'For Parts')
                 ];
             } else {
-                // If item was fetched from labels.db, overlay the log's edited values
+                // If item was fetched from labels.db, overlay the log's current/edited values
                 if (!empty($log_data['storage'])) $item['storage'] = $log_data['storage'];
                 if (!empty($log_data['ram'])) $item['ram'] = $log_data['ram'];
                 if (!empty($log_data['os'])) $item['os_version'] = $log_data['os'];
                 if (!empty($log_data['make'])) $item['brand'] = $log_data['make'];
                 if (!empty($log_data['model'])) $item['model'] = $log_data['model'];
                 if (!empty($log_data['series'])) $item['series'] = $log_data['series'];
-                if (!empty($log_data['location'])) $item['warehouse_location'] = $log_data['location'];
+                if (!empty($log_data['cpu_specs']) || !empty($log_data['cpu'])) {
+                    $item['cpu_specs'] = !empty($log_data['cpu_specs']) ? $log_data['cpu_specs'] : $log_data['cpu'];
+                }
+                if (isset($log_data['cpu_gen']) && $log_data['cpu_gen'] !== '') $item['cpu_gen'] = $log_data['cpu_gen'];
+                if (isset($log_data['cpu_cores']) && $log_data['cpu_cores'] !== '') $item['cpu_cores'] = $log_data['cpu_cores'];
+                if (isset($log_data['cpu_speed']) && $log_data['cpu_speed'] !== '') $item['cpu_speed'] = $log_data['cpu_speed'];
+                if (isset($log_data['gpu']) && $log_data['gpu'] !== '') $item['gpu'] = $log_data['gpu'];
+                if (!empty($log_data['bios_state'])) $item['bios_state'] = $log_data['bios_state'];
+                if (isset($log_data['battery']) && $log_data['battery'] !== '') {
+                    $b_str = (string)$log_data['battery'];
+                    if (stripos($b_str, 'Good') !== false || $b_str === '1') {
+                        $item['battery'] = 1;
+                    } elseif (stripos($b_str, 'Dead') !== false || stripos($b_str, 'Missing') !== false || $b_str === '0') {
+                        $item['battery'] = 0;
+                    } else {
+                        $item['battery'] = null;
+                    }
+                }
+                if (!empty($log_data['status'])) {
+                    $item['description'] = ($log_data['status'] === 'Good' ? 'Refurbished' : 'For Parts');
+                }
+                $log_loc = trim((string)($log_data['location'] ?? ''));
+                if ($log_loc === '') {
+                    $log_loc = trim((string)($log_data['delivery_destination'] ?? ''));
+                }
+                if ($log_loc === '' && ($log_data['delivery_status'] ?? '') === 'Delivered to Shelf') {
+                    $log_loc = 'WAREHOUSE';
+                }
+                if ($log_loc !== '') $item['warehouse_location'] = $log_loc;
                 if (isset($log_data['notes']) && $log_data['notes'] !== '') $item['work_notes'] = $log_data['notes'];
             }
         }
@@ -88,16 +116,16 @@ $cpu_gen = htmlspecialchars($item[$F['CPU_GEN']] ?? '', ENT_QUOTES, 'UTF-8');
 $cpu_specs = htmlspecialchars($item[$F['CPU_SPECS']] ?? '', ENT_QUOTES, 'UTF-8');
 $cpu_cores = htmlspecialchars($item[$F['CPU_CORES']] ?? '', ENT_QUOTES, 'UTF-8');
 $cpu_speed = htmlspecialchars($item[$F['CPU_SPEED']] ?? '', ENT_QUOTES, 'UTF-8');
-$ram = htmlspecialchars($item[$F['RAM']] ?? 'None', ENT_QUOTES, 'UTF-8');
-$storage = htmlspecialchars($item[$F['STORAGE']] ?? 'None', ENT_QUOTES, 'UTF-8');
-$location = htmlspecialchars($item[$F['LOCATION']] ?? 'Unassigned', ENT_QUOTES, 'UTF-8');
-$condition = htmlspecialchars($item[$F['DESCRIPTION']] ?? 'Untested', ENT_QUOTES, 'UTF-8');
+$ram = htmlspecialchars(trim((string)($item[$F['RAM']] ?? '')) ?: 'None', ENT_QUOTES, 'UTF-8');
+$storage = htmlspecialchars(trim((string)($item[$F['STORAGE']] ?? '')) ?: 'None', ENT_QUOTES, 'UTF-8');
+$location = htmlspecialchars(trim((string)($item[$F['LOCATION']] ?? '')) ?: 'WAREHOUSE', ENT_QUOTES, 'UTF-8');
+$condition = htmlspecialchars(trim((string)($item[$F['DESCRIPTION']] ?? '')) ?: 'Untested', ENT_QUOTES, 'UTF-8');
 $sn = htmlspecialchars($item[$F['SERIAL_NUMBER']] ?? '', ENT_QUOTES, 'UTF-8');
 $b_val = $item[$F['BATTERY']] ?? null;
 $battery = ($b_val === null || $b_val === '') ? 'N/A' : ((int)$b_val === 1 ? 'YES' : 'NO');
-$gpu = htmlspecialchars($item[$F['GPU']] ?? 'Integrated', ENT_QUOTES, 'UTF-8');
-$os = htmlspecialchars($item[$F['OS_VERSION']] ?? '—', ENT_QUOTES, 'UTF-8');
-$bios = htmlspecialchars($item[$F['BIOS_STATE']] ?? 'Unknown', ENT_QUOTES, 'UTF-8');
+$gpu = htmlspecialchars(trim((string)($item[$F['GPU']] ?? '')) ?: 'Integrated', ENT_QUOTES, 'UTF-8');
+$os = htmlspecialchars(trim((string)($item[$F['OS_VERSION']] ?? '')) ?: '—', ENT_QUOTES, 'UTF-8');
+$bios = htmlspecialchars(trim((string)($item[$F['BIOS_STATE']] ?? '')) ?: 'Unknown', ENT_QUOTES, 'UTF-8');
 
 $raw_notes = trim($_GET['notes'] ?? $item[$F['WORK_NOTES']] ?? $item['work_notes'] ?? '');
 $words = preg_split('/\s+/', $raw_notes);

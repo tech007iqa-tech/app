@@ -149,26 +149,41 @@
             </button>
         </form>
 
-        <h2 style="font-weight:900; margin-bottom:10px; font-size:1.25rem;">📁 Manage Working Zone</h2>
-        <p style="font-size:0.85rem; color:#64748b; margin-bottom:25px;">Update the name of this working zone.</p>
+        <h2 style="font-weight:900; margin-bottom:8px; font-size:1.25rem;">📁 Manage Working Zone</h2>
+        <p style="font-size:0.85rem; color:#64748b; margin-bottom:22px;">Keep the short warehouse code and add a human-readable title and description (searchable across the warehouse).</p>
 
         <form method="POST" onsubmit="submitRenameWorkingZoneAjax(event)">
             <?= UI::csrf_field() ?>
             <input type="hidden" name="action" value="rename_working_zone">
             <input type="hidden" name="old_zone_name" id="rename-old-zone-name">
+            <input type="hidden" name="return_to_zone" value="<?= !empty($active_zone_name) ? '1' : '' ?>">
 
-            <div class="form-group" style="margin-bottom:30px;">
+            <div class="form-group" style="margin-bottom:16px;">
                 <label for="rename-new-zone-name"
-                    style="display:block; font-size:0.7rem; font-weight:800; text-transform:uppercase; margin-bottom:6px; color:#94a3b8;">Working Zone Name</label>
+                    style="display:block; font-size:0.7rem; font-weight:800; text-transform:uppercase; margin-bottom:6px; color:#94a3b8;">Zone Code (Warehouse Name)</label>
                 <input type="text" name="new_zone_name" id="rename-new-zone-name" required
-                    style="width:100%; height:46px; border-radius:12px; border:1px solid #ddd; padding:0 15px; font-weight:800; font-size:1rem;">
+                    style="width:100%; height:48px; border-radius:12px; border:1px solid #cbd5e1; padding:0 14px; font-weight:800; font-size:1rem; background-image:none; transform:none;">
+            </div>
+
+            <div class="form-group" style="margin-bottom:16px;">
+                <label for="rename-zone-title"
+                    style="display:block; font-size:0.7rem; font-weight:800; text-transform:uppercase; margin-bottom:6px; color:#94a3b8;">Human-Readable Title (Optional)</label>
+                <input type="text" name="display_title" id="rename-zone-title" placeholder="e.g. Ground Floor Pallet Staging"
+                    style="width:100%; height:48px; border-radius:12px; border:1px solid #cbd5e1; padding:0 14px; font-weight:700; font-size:0.95rem; background-image:none; transform:none;">
+            </div>
+
+            <div class="form-group" style="margin-bottom:24px;">
+                <label for="rename-zone-description"
+                    style="display:block; font-size:0.7rem; font-weight:800; text-transform:uppercase; margin-bottom:6px; color:#94a3b8;">Zone Description / Notes (Optional)</label>
+                <textarea name="description" id="rename-zone-description" rows="3" placeholder="e.g. High-volume untested laptops, pallet drops, or shelf instructions..."
+                    style="width:100%; min-height:90px; border-radius:12px; border:1px solid #cbd5e1; padding:10px 14px; font-family:inherit; font-size:0.92rem; line-height:1.45; resize:vertical; background-image:none; transform:none;"></textarea>
             </div>
 
             <div style="display:flex; gap:12px;">
                 <button type="button" onclick="closeRenameWorkingZoneModal()"
                     style="flex:1; height:48px; border-radius:14px; border:1px solid #ddd; background:none; font-weight:800; cursor:pointer; color:#64748b;">Cancel</button>
                 <button type="submit"
-                    style="flex:1; height:48px; border-radius:14px; border:none; background:var(--text-main); color:white; font-weight:800; cursor:pointer; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">Update Zone</button>
+                    style="flex:1; height:48px; border-radius:14px; border:none; background:var(--text-main); color:white; font-weight:800; cursor:pointer; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">Save Zone</button>
             </div>
         </form>
     </div>

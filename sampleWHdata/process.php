@@ -8,6 +8,45 @@ if (session_status() === PHP_SESSION_NONE) {
 $parent_core_dir = dirname(__DIR__) . '/core';
 $has_parent_core = file_exists($parent_core_dir . '/Auth.php');
 
+// When running standalone on another LAN computer, allow cross-origin LAN requests cleanly
+if (!$has_parent_core) {
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if ($origin !== '' && preg_match('#^https?://(?:localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|[a-zA-Z0-9._-]+)(?::\d+)?$#', $origin)) {
+        header('Access-Control-Allow-Origin: ' . $origin);
+        header('Vary: Origin');
+    }
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+        http_response_code(204);
+        exit;
+    }
+}
+
+$action = $_GET['action'] ?? '';
+
+// Lightweight health check endpoint (safe non-sensitive metadata for LAN connection verification)
+if ($action === 'ping') {
+    require_once __DIR__ . '/src/Config.php';
+    require_once __DIR__ . '/src/DbHandler.php';
+    $cfgObj = new \Src\Config();
+    $cfgData = $cfgObj->loadConfig();
+    $rowCount = 0;
+    try {
+        $db = new \Src\DbHandler();
+        $rowCount = count($db->fetchAll());
+    } catch (\Exception $e) {}
+    echo json_encode([
+        'success' => true,
+        'service' => 'sampleWHdata',
+        'standalone' => !$has_parent_core,
+        'has_key' => !empty($cfgData['gemini_api_key']),
+        'committed_count' => $rowCount,
+        'server_time' => gmdate('c')
+    ]);
+    exit;
+}
+
 // Enforce portal authentication if integrated with parent system
 if ($has_parent_core) {
     require_once $parent_core_dir . '/Auth.php';
@@ -63,7 +102,6 @@ function checkCsrf($payload = [])
     }
 }
 
-$action = $_GET['action'] ?? '';
 $configHandler = new Config();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -162,8 +200,79 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
 
         try {
-            $ocrEngine = new OcrEngine($apiKey, $prompt);
-            $ocrResult = $ocrEngine->extract($file);
+            // Hybrid Mode: If configured to run AI OCR on a remote LAN laptop (inbound_mode = 'ocr_only'),
+            // forward the uploaded image directly to that laptop and normalize/save locally here!
+            $remoteAiUrl = '';
+            $remoteMode = '';
+            if ($has_parent_core && file_exists($parent_core_dir . '/Database.php')) {
+                require_once $parent_core_dir . '/Database.php';
+                if (class_exists('\\Database')) {
+                    try {
+                        $conn_wh_ocr = \Database::warehouse();
+                        $stmt_s = $conn_wh_ocr->prepare("SELECT key, value FROM settings WHERE key IN ('inbound_host_url', 'inbound_mode')");
+                        $stmt_s->execute();
+                        foreach ($stmt_s->fetchAll(\PDO::FETCH_ASSOC) as $row_s) {
+                            if ($row_s['key'] === 'inbound_host_url') $remoteAiUrl = trim((string)$row_s['value']);
+                            if ($row_s['key'] === 'inbound_mode') $remoteMode = trim((string)$row_s['value']);
+                        }
+                    } catch (\Exception $e) {}
+                }
+            }
+
+            $ocrResult = null;
+            $ocrSource = 'local';
+            $fallbackNote = '';
+
+            if ($remoteMode === 'ocr_only' && $remoteAiUrl !== '' && function_exists('curl_init')) {
+                $targetExtractUrl = rtrim($remoteAiUrl, '/') . '/process.php?action=extract';
+                $cfile = new \CURLFile($file['tmp_name'], $file['type'] ?: 'image/jpeg', $file['name'] ?: 'intake.jpg');
+                $ch = curl_init($targetExtractUrl);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POST => true,
+                    CURLOPT_CONNECTTIMEOUT => 4,
+                    CURLOPT_TIMEOUT => 120,
+                    CURLOPT_POSTFIELDS => ['images[0]' => $cfile],
+                    CURLOPT_SSL_VERIFYPEER => false,
+                    CURLOPT_SSL_VERIFYHOST => false,
+                ]);
+                $remoteResp = curl_exec($ch);
+                $remoteErr = curl_error($ch);
+                $remoteHttp = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+
+                if ($remoteResp !== false && $remoteHttp >= 200 && $remoteHttp < 300) {
+                    $decodedRemote = json_decode((string)$remoteResp, true);
+                    if (is_array($decodedRemote) && !empty($decodedRemote['success']) && isset($decodedRemote['data']['rows'])) {
+                        $hostLabel = parse_url($remoteAiUrl, PHP_URL_HOST) ?: $remoteAiUrl;
+                        $ocrResult = [
+                            'rows' => $decodedRemote['data']['rows'],
+                            'rawOCR' => "[Remote AI @ {$hostLabel}]\n" . (string)($decodedRemote['data']['RawOCR'] ?? '')
+                        ];
+                        $ocrSource = 'remote_ai';
+                    } else {
+                        $errMsg = is_array($decodedRemote) && !empty($decodedRemote['error']) ? $decodedRemote['error'] : 'Invalid remote AI JSON';
+                        sendError("Remote AI ({$remoteAiUrl}) error: " . $errMsg, 502);
+                    }
+                } elseif ($remoteResp !== false && $remoteHttp >= 400) {
+                    $decodedErr = json_decode((string)$remoteResp, true);
+                    $errMsg = is_array($decodedErr) && !empty($decodedErr['error']) ? $decodedErr['error'] : "HTTP {$remoteHttp}";
+                    sendError("Remote AI ({$remoteAiUrl}) returned error: " . $errMsg, 502);
+                } else {
+                    // Remote laptop unreachable (offline / IP changed) -> fall back cleanly to local OCR
+                    $fallbackNote = "[Remote AI unreachable ({$remoteErr}) — fell back to Local OCR]\n";
+                    $ocrSource = 'local_fallback';
+                }
+            }
+
+            if ($ocrResult === null) {
+                $ocrEngine = new OcrEngine($apiKey, $prompt);
+                $ocrResult = $ocrEngine->extract($file);
+                if ($fallbackNote !== '') {
+                    $ocrResult['rawOCR'] = $fallbackNote . (string)($ocrResult['rawOCR'] ?? '');
+                }
+            }
+
             $rows = $ocrResult['rows'];
             $rawOCR = $ocrResult['rawOCR'];
 
@@ -175,6 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             echo json_encode([
                 'success' => true,
+                'ocr_source' => $ocrSource,
                 'data' => [
                     'rows' => $rows,
                     'RawOCR' => $rawOCR,
