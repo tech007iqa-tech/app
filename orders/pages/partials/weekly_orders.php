@@ -10,6 +10,37 @@ if (session_status() === PHP_SESSION_NONE) {
 
 date_default_timezone_set('America/Los_Angeles');
 
+$tz_utc = new DateTimeZone('UTC');
+$tz_pacific = new DateTimeZone('America/Los_Angeles');
+
+// Load configurable Pacific daily cutoff time from warehouse settings ('00:00' = standard midnight, no rollover)
+$weekly_cutoff_time = '00:00';
+try {
+    $conn_wh_cfg = Database::warehouse();
+    $stmt_cut = $conn_wh_cfg->prepare("SELECT value FROM settings WHERE key = 'weekly_order_cutoff_time' LIMIT 1");
+    $stmt_cut->execute();
+    $saved_cut = trim((string)($stmt_cut->fetchColumn() ?: '00:00'));
+    if (preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $saved_cut)) {
+        $weekly_cutoff_time = $saved_cut;
+    }
+} catch (Exception $e) {}
+
+$cutoff_presets = [
+    '00:00' => 'Midnight (End of Day)',
+    '15:00' => '3:00 PM PT',
+    '16:00' => '4:00 PM PT',
+    '17:00' => '5:00 PM PT',
+    '18:00' => '6:00 PM PT',
+    '19:00' => '7:00 PM PT',
+    '20:00' => '8:00 PM PT',
+    '21:00' => '9:00 PM PT',
+];
+$is_custom_cutoff = !array_key_exists($weekly_cutoff_time, $cutoff_presets);
+$cutoff_dt_label = DateTime::createFromFormat('H:i', $weekly_cutoff_time);
+$weekly_cutoff_label = ($weekly_cutoff_time === '00:00')
+    ? 'Midnight (End of Day PT)'
+    : ($cutoff_dt_label ? $cutoff_dt_label->format('g:i A') . ' PT' : $weekly_cutoff_time);
+
 try {
     $conn = Database::orders();
     $conn_c = Database::customers();
@@ -57,19 +88,56 @@ try {
         $all_orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Process orders into weeks
+    // Process orders into weeks using true America/Los_Angeles local time (+ optional daily cutoff)
     $weeks_data = [];
     foreach ($all_orders as $ord) {
-        $ts = strtotime($ord['created_at']);
-        if (!$ts) continue;
+        $raw_created = trim((string)($ord['created_at'] ?? ''));
+        if ($raw_created === '') continue;
 
-        $dow = (int)date('N', $ts); // 1 (Mon) to 7 (Sun)
-        $mon_ts = strtotime('-' . ($dow - 1) . ' days', strtotime(date('Y-m-d', $ts)));
-        $week_key = date('Y-m-d', $mon_ts);
+        try {
+            // SQLite CURRENT_TIMESTAMP stores UTC; convert explicitly to Pacific Time
+            $dt_local = new DateTime($raw_created, $tz_utc);
+            $dt_local->setTimezone($tz_pacific);
+        } catch (Exception $e) {
+            continue;
+        }
+
+        $ord['created_at_pacific'] = $dt_local->format('M d, Y g:i A T');
+        $ord['rolled_to_next_day'] = false;
+
+        // Apply optional business-day cutoff (when not midnight '00:00')
+        $biz_dt = clone $dt_local;
+        if ($weekly_cutoff_time !== '00:00' && $dt_local->format('H:i') >= $weekly_cutoff_time) {
+            $biz_dt->modify('+1 day');
+            $ord['rolled_to_next_day'] = true;
+        }
+
+        $dow = (int)$biz_dt->format('N'); // 1 (Mon) to 7 (Sun)
+        $mon_dt = (clone $biz_dt)->setTime(0, 0, 0);
+        if ($dow > 1) {
+            $mon_dt->modify('-' . ($dow - 1) . ' days');
+        }
+        $mon_ts = $mon_dt->getTimestamp();
+        $week_key = $mon_dt->format('Y-m-d');
 
         if (!isset($weeks_data[$week_key])) {
             $fri_ts = strtotime('+4 days', $mon_ts);
             $sun_ts = strtotime('+6 days', $mon_ts);
+
+            $days_map = [];
+            $day_names = [1 => ['Monday','Mon'], 2 => ['Tuesday','Tue'], 3 => ['Wednesday','Wed'], 4 => ['Thursday','Thu'], 5 => ['Friday','Fri'], 6 => ['Saturday','Sat'], 7 => ['Sunday','Sun']];
+            foreach ($day_names as $d_idx => $d_pair) {
+                $d_ts = ($d_idx === 1) ? $mon_ts : strtotime('+' . ($d_idx - 1) . ' days', $mon_ts);
+                $days_map[$d_idx] = [
+                    'name'    => $d_pair[0],
+                    'short'   => $d_pair[1],
+                    'day_num' => date('j', $d_ts),
+                    'date'    => date('Y-m-d', $d_ts),
+                    'units'   => 0,
+                    'amount'  => 0.0,
+                    'batches' => []
+                ];
+            }
 
             $weeks_data[$week_key] = [
                 'week_key'     => $week_key,
@@ -83,15 +151,7 @@ try {
                 'total_units'  => 0,
                 'total_amount' => 0.0,
                 'batch_count'  => 0,
-                'days'         => [
-                    1 => ['name' => 'Monday',    'short' => 'Mon', 'day_num' => date('j', $mon_ts),             'date' => date('Y-m-d', $mon_ts),             'units' => 0, 'amount' => 0.0, 'batches' => []],
-                    2 => ['name' => 'Tuesday',   'short' => 'Tue', 'day_num' => date('j', $mon_ts + 86400),     'date' => date('Y-m-d', $mon_ts + 86400),     'units' => 0, 'amount' => 0.0, 'batches' => []],
-                    3 => ['name' => 'Wednesday', 'short' => 'Wed', 'day_num' => date('j', $mon_ts + 2*86400),   'date' => date('Y-m-d', $mon_ts + 2*86400),   'units' => 0, 'amount' => 0.0, 'batches' => []],
-                    4 => ['name' => 'Thursday',  'short' => 'Thu', 'day_num' => date('j', $mon_ts + 3*86400),   'date' => date('Y-m-d', $mon_ts + 3*86400),   'units' => 0, 'amount' => 0.0, 'batches' => []],
-                    5 => ['name' => 'Friday',    'short' => 'Fri', 'day_num' => date('j', $mon_ts + 4*86400),   'date' => date('Y-m-d', $mon_ts + 4*86400),   'units' => 0, 'amount' => 0.0, 'batches' => []],
-                    6 => ['name' => 'Saturday',  'short' => 'Sat', 'day_num' => date('j', $mon_ts + 5*86400),   'date' => date('Y-m-d', $mon_ts + 5*86400),   'units' => 0, 'amount' => 0.0, 'batches' => []],
-                    7 => ['name' => 'Sunday',    'short' => 'Sun', 'day_num' => date('j', $mon_ts + 6*86400),   'date' => date('Y-m-d', $mon_ts + 6*86400),   'units' => 0, 'amount' => 0.0, 'batches' => []],
-                ]
+                'days'         => $days_map
             ];
         }
 
@@ -290,7 +350,18 @@ try {
             <?php endif; ?>
         </div>
 
-        <div class="weekly-actions-group">
+        <div class="weekly-actions-group" style="flex-wrap: wrap;">
+            <div class="weekly-cutoff-control" style="display:inline-flex; align-items:center; gap:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:4px 10px; min-height:42px;" title="Orders placed at or after this Pacific time roll to the next business day">
+                <label for="weeklyCutoffSelect" style="font-size:0.75rem; font-weight:800; color:#475569; white-space:nowrap; margin:0;">⏰ Cutoff (PT):</label>
+                <select id="weeklyCutoffSelect" onchange="handleWeeklyCutoffSelect(this)" style="height:34px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:0.8rem; font-weight:700; padding:0 8px; cursor:pointer; background-image:none; transform:none;">
+                    <?php foreach ($cutoff_presets as $val => $lbl): ?>
+                        <option value="<?= htmlspecialchars($val) ?>" <?= ($weekly_cutoff_time === $val) ? 'selected' : '' ?>><?= htmlspecialchars($lbl) ?></option>
+                    <?php endforeach; ?>
+                    <option value="custom" <?= $is_custom_cutoff ? 'selected' : '' ?>>Custom Time…</option>
+                </select>
+                <input type="time" id="weeklyCutoffCustom" value="<?= htmlspecialchars($weekly_cutoff_time) ?>" style="<?= $is_custom_cutoff ? 'display:inline-block;' : 'display:none;' ?> height:34px; border-radius:8px; border:1px solid #cbd5e1; padding:0 6px; font-weight:700; font-size:0.8rem; background:#ffffff; background-image:none; transform:none;">
+                <button type="button" id="weeklyCutoffApplyBtn" onclick="saveWeeklyCutoffTime(document.getElementById('weeklyCutoffCustom').value)" style="<?= $is_custom_cutoff ? 'display:inline-flex;' : 'display:none;' ?> height:34px; padding:0 10px; border-radius:8px; border:none; background:#0f172a; color:#ffffff; font-size:0.78rem; font-weight:800; align-items:center; cursor:pointer;">Apply</button>
+            </div>
             <button type="button" class="btn-action-primary" onclick="copyWeeklyReportTable()" title="Copy formatted table for Excel / Google Sheets">
                 <span class="btn-icon">📋</span> Copy for Report
             </button>
@@ -312,7 +383,7 @@ try {
                 <span class="spreadsheet-year"><?= htmlspecialchars($active_week['year']) ?></span>
             </div>
             <div class="spreadsheet-banner-right">
-                <span class="spreadsheet-meta">1-Click Excel / Google Sheets Ready</span>
+                <span class="spreadsheet-meta">Pacific Time · Cutoff: <?= htmlspecialchars($weekly_cutoff_label) ?></span>
                 <button type="button" class="btn-quick-copy" onclick="copyWeeklyReportTable()" title="Copy this table">
                     📋 Copy Table
                 </button>
@@ -526,7 +597,10 @@ try {
                                     </td>
                                     <td style="padding: 14px 20px;">
                                         <div style="font-size: 0.85rem; font-weight: 600; color: #64748b;">
-                                            <?= date('M d, Y h:i A', strtotime($ord['created_at'])) ?>
+                                            <?= htmlspecialchars($ord['created_at_pacific'] ?? date('M d, Y h:i A', strtotime($ord['created_at']))) ?>
+                                            <?php if (!empty($ord['rolled_to_next_day'])): ?>
+                                                <span style="display:inline-block; margin-left:6px; font-size:0.7rem; font-weight:800; background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:6px;" title="Rolled into this day because order time was at/after <?= htmlspecialchars($weekly_cutoff_label) ?>">↪ After <?= htmlspecialchars($weekly_cutoff_label) ?></span>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                     <td style="padding: 14px 20px; text-align: right; font-weight: 600; color: #64748b;">
@@ -640,3 +714,50 @@ try {
         </div>
     </div>
 </div>
+
+<script>
+function handleWeeklyCutoffSelect(sel) {
+    const customInput = document.getElementById('weeklyCutoffCustom');
+    const applyBtn = document.getElementById('weeklyCutoffApplyBtn');
+    if (sel.value === 'custom') {
+        if (customInput) { customInput.style.display = 'inline-block'; customInput.focus(); }
+        if (applyBtn) applyBtn.style.display = 'inline-flex';
+        return;
+    }
+    if (customInput) customInput.style.display = 'none';
+    if (applyBtn) applyBtn.style.display = 'none';
+    saveWeeklyCutoffTime(sel.value);
+}
+
+async function saveWeeklyCutoffTime(cutoffVal) {
+    const sel = document.getElementById('weeklyCutoffSelect');
+    const btn = document.getElementById('weeklyCutoffApplyBtn');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    if (sel) sel.disabled = true;
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('api/weekly_cutoff_setting.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': csrf
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ cutoff_time: cutoffVal, csrf_token: csrf })
+        });
+        const json = await res.json();
+        if (json && json.success) {
+            window.location.reload();
+        } else {
+            alert((json && json.error) || 'Failed to save daily cutoff time.');
+            if (sel) sel.disabled = false;
+            if (btn) btn.disabled = false;
+        }
+    } catch (err) {
+        alert('Network error saving daily cutoff time.');
+        if (sel) sel.disabled = false;
+        if (btn) btn.disabled = false;
+    }
+}
+</script>

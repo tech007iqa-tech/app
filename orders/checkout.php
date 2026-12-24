@@ -360,6 +360,7 @@ try {
         <script>
             console.log("Manifest Sync Initiated.");
         </script>
+        <script src="assets/js/notifications.js?v=<?= filemtime('assets/js/notifications.js') ?>"></script>
         <script src="assets/js/checkout.js?v=<?= filemtime('assets/js/checkout.js') ?>"></script>
 
         <!-- Final Manifest Approval (Print Exclusive) -->

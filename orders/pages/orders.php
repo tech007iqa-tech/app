@@ -3,6 +3,22 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+date_default_timezone_set('America/Los_Angeles');
+
+if (!function_exists('format_order_pacific_date')) {
+    function format_order_pacific_date(?string $utcStr, string $format = 'M d, Y'): string {
+        $raw = trim((string)($utcStr ?? ''));
+        if ($raw === '') return '—';
+        try {
+            $dt = new DateTime($raw, new DateTimeZone('UTC'));
+            $dt->setTimezone(new DateTimeZone('America/Los_Angeles'));
+            return $dt->format($format);
+        } catch (Exception $e) {
+            return date($format, strtotime($raw));
+        }
+    }
+}
+
 try {
     $conn = Database::orders();
     $conn_c = Database::customers();
@@ -72,7 +88,7 @@ if (UI::is_ajax()) {
                     <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace; margin-top: 2px;"><?= htmlspecialchars($order['customer_id']) ?></div>
                 </td>
                 <td style="padding: 20px 24px;">
-                    <div style="font-size: 0.85rem; font-weight: 600; color: #64748b;"><?= date('M d, Y', strtotime($order['created_at'])) ?></div>
+                    <div style="font-size: 0.85rem; font-weight: 600; color: #64748b;"><?= htmlspecialchars(format_order_pacific_date($order['created_at'], 'M d, Y g:i A')) ?></div>
                 </td>
                 <td style="padding: 20px 24px;">
                     <div style="display: flex; align-items: center; gap: 12px;">
@@ -196,7 +212,7 @@ if (UI::is_ajax()) {
                             <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace; margin-top: 2px;"><?= htmlspecialchars($order['customer_id']) ?></div>
                         </td>
                         <td style="padding: 20px 24px;">
-                            <div style="font-size: 0.85rem; font-weight: 600; color: #64748b;"><?= date('M d, Y', strtotime($order['created_at'])) ?></div>
+                            <div style="font-size: 0.85rem; font-weight: 600; color: #64748b;"><?= htmlspecialchars(format_order_pacific_date($order['created_at'], 'M d, Y g:i A')) ?></div>
                         </td>
                         <td style="padding: 20px 24px;">
                             <div style="display: flex; align-items: center; gap: 12px;">

@@ -13,7 +13,7 @@ try {
         if ($row_s['key'] === 'inbound_mode') $inbound_saved_mode = trim((string)$row_s['value']);
     }
 } catch (Exception $e) {}
-$initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_only' || $inbound_saved_url === '') ? '../sampleWHdata/audit.html' : '';
+$initial_src = 'about:blank';
 ?>
 <style>
 .container.order-view {
@@ -141,6 +141,7 @@ $initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_
     const RECENT_KEY = 'iqa_inbound_recent_hosts_v1';
     const state = {
         activeSource: 'local',
+        baseIframeUrl: '',
         iframeUrl: LOCAL_IFRAME_URL,
         remoteOrigin: '',
         hostUrl: <?= json_encode($inbound_saved_url) ?>,
@@ -262,15 +263,29 @@ $initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_
         }
     }
 
+    function withCacheBuster(url) {
+        if (!url || url === 'about:blank') return url;
+        const hashIdx = url.indexOf('#');
+        const base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+        const hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+        const sep = base.includes('?') ? '&' : '?';
+        return `${base}${sep}_cb=${Date.now()}${hash}`;
+    }
+
     function setIframeUrl(url, forceReload = false) {
         const frame = document.getElementById('inbound-terminal-frame');
         if (!frame) return;
         const next = url || LOCAL_IFRAME_URL;
-        const currentAttr = frame.getAttribute('src') || '';
-        if (forceReload || currentAttr !== next) {
-            frame.setAttribute('src', next);
+        if (forceReload || state.baseIframeUrl !== next) {
+            state.baseIframeUrl = next;
+            const busted = withCacheBuster(next);
+            frame.setAttribute('src', busted);
+            state.iframeUrl = busted;
         }
-        state.iframeUrl = next;
+    }
+
+    function reloadFrame() {
+        setIframeUrl(state.baseIframeUrl || LOCAL_IFRAME_URL, true);
     }
 
     function shortHost(url) {
@@ -283,7 +298,7 @@ $initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_
         }
     }
 
-    function renderStatus(data, updateIframe = true) {
+    function renderStatus(data, updateIframe = true, forceReloadIframe = false) {
         if (!data) return;
         state.activeSource = data.active_source || 'local';
         state.remoteOrigin = data.remote_origin || '';
@@ -331,7 +346,7 @@ $initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_
         renderDiagnostics(data);
 
         if (updateIframe) {
-            setIframeUrl(data.iframe_url || LOCAL_IFRAME_URL, false);
+            setIframeUrl(data.iframe_url || LOCAL_IFRAME_URL, forceReloadIframe);
         }
     }
 
@@ -453,7 +468,7 @@ $initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_
         });
         const json = await res.json();
         if (json && json.success && json.data) {
-            renderStatus(json.data, true);
+            renderStatus(json.data, true, true);
             notify(json.data.fallback_used ? 'warning' : 'success', json.message || 'Inbound host updated.');
             if (closeAfter) closeModal();
         } else {
@@ -526,7 +541,7 @@ $initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_
             });
             const json = await res.json();
             if (json && json.success && json.data) {
-                renderStatus(json.data, true);
+                renderStatus(json.data, true, true);
                 notify(json.data.fallback_used ? 'warning' : 'success', json.message || 'Sync complete.');
             } else {
                 notify('error', (json && json.error) || 'Sync failed.');
@@ -617,6 +632,7 @@ $initial_src = ($inbound_saved_mode === 'local' || $inbound_saved_mode === 'ocr_
         resetLocal,
         testInputUrl,
         syncNow,
+        reloadFrame,
         refreshStatus: fetchStatus,
         selectLastOctet,
         syncSplitToFullUrl,

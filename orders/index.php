@@ -525,7 +525,7 @@ $page_content = ob_get_clean();
     <!-- Global Dialog Engine -->
     <script src="assets/js/dialogEngine.js?v=<?= filemtime('assets/js/dialogEngine.js') ?>"></script>
     <!-- Global Notifications Engine -->
-    <script src="assets/js/notifications.js"></script>
+    <script src="assets/js/notifications.js?v=<?= filemtime('assets/js/notifications.js') ?>"></script>
 </body>
 
 </html>
