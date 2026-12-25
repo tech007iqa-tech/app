@@ -91,6 +91,254 @@ if ($is_new_order) {
     $current_order = $_GET['order_id'] ?? null;
 }
 
+// Build structured breadcrumb trail for the active route and role
+$crumb_customer_name = '';
+if ($is_new_order && !empty($current_customer)) {
+    try {
+        $conn_crumb_cust = Database::customers();
+        $stmt_cc = $conn_crumb_cust->prepare("SELECT company_name FROM customers WHERE customer_id = ? LIMIT 1");
+        $stmt_cc->execute([$current_customer]);
+        $crumb_customer_name = trim((string)($stmt_cc->fetchColumn() ?: ''));
+    } catch (Exception $e) {
+        $crumb_customer_name = '';
+    }
+}
+
+$customers_reset_onclick = "if (typeof clearActiveCustomer === 'function') { clearActiveCustomer(); }";
+$breadcrumbs = [];
+
+switch ($active_key) {
+    case 'default':
+        $breadcrumbs[] = [
+            'icon'    => '👥',
+            'label'   => 'Customers',
+            'href'    => 'index.php?reset=1',
+            'onclick' => $customers_reset_onclick,
+            'active'  => true,
+        ];
+        break;
+
+    case 'register':
+        $breadcrumbs[] = [
+            'icon'    => '👥',
+            'label'   => 'Customers',
+            'href'    => 'index.php?reset=1',
+            'onclick' => $customers_reset_onclick,
+            'active'  => false,
+        ];
+        $breadcrumbs[] = [
+            'icon'    => '➕',
+            'label'   => 'Register Customer',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+
+    case 'new_order':
+        $breadcrumbs[] = [
+            'icon'    => '👥',
+            'label'   => 'Customers',
+            'href'    => 'index.php?reset=1',
+            'onclick' => $customers_reset_onclick,
+            'active'  => false,
+        ];
+        if ($crumb_customer_name !== '') {
+            $encoded_cid = urlencode($current_customer);
+            $breadcrumbs[] = [
+                'icon'    => '🏢',
+                'label'   => $crumb_customer_name,
+                'href'    => 'index.php?select_customer=' . $encoded_cid . '#customer-' . $encoded_cid,
+                'onclick' => null,
+                'active'  => false,
+            ];
+        }
+        $breadcrumbs[] = [
+            'icon'    => '📝',
+            'label'   => !empty($current_order) ? 'Order ' . $current_order : 'Order Entry',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+
+    case 'warehouse':
+        $has_zone = !empty($selected_zone);
+        $has_loc  = !empty($selected_loc);
+        $breadcrumbs[] = [
+            'icon'    => '🏬',
+            'label'   => 'Warehouse',
+            'href'    => ($has_zone || $has_loc) ? 'index.php?view=warehouse' : null,
+            'onclick' => null,
+            'active'  => (!$has_zone && !$has_loc),
+        ];
+        if ($has_zone) {
+            $breadcrumbs[] = [
+                'icon'    => '🏢',
+                'label'   => 'Zone ' . $selected_zone,
+                'href'    => $has_loc ? 'index.php?view=warehouse&sector=' . urlencode($selected_sector) . '&zone=' . urlencode($selected_zone) : null,
+                'onclick' => null,
+                'active'  => !$has_loc,
+            ];
+        }
+        if ($has_loc) {
+            $breadcrumbs[] = [
+                'icon'    => '📍',
+                'label'   => 'Shelf ' . $selected_loc,
+                'href'    => null,
+                'onclick' => null,
+                'active'  => true,
+            ];
+        }
+        break;
+
+    case 'import_warehouse':
+        $breadcrumbs[] = [
+            'icon'    => '🏬',
+            'label'   => 'Warehouse',
+            'href'    => 'index.php?view=warehouse',
+            'onclick' => null,
+            'active'  => false,
+        ];
+        $breadcrumbs[] = [
+            'icon'    => '📥',
+            'label'   => 'Import Manifest',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+
+    case 'orders':
+        $order_type = $_GET['type'] ?? '';
+        $order_type_map = [
+            'completed' => ['icon' => '✅', 'label' => 'Finalized History'],
+            'weekly'    => ['icon' => '📊', 'label' => 'Weekly Summary'],
+            'active'    => ['icon' => '⚡', 'label' => 'Active Batches'],
+        ];
+        $has_order_type = isset($order_type_map[$order_type]);
+        $breadcrumbs[] = [
+            'icon'    => '📦',
+            'label'   => 'All Orders',
+            'href'    => $has_order_type ? 'index.php?view=orders' : null,
+            'onclick' => null,
+            'active'  => !$has_order_type,
+        ];
+        if ($has_order_type) {
+            $breadcrumbs[] = [
+                'icon'    => $order_type_map[$order_type]['icon'],
+                'label'   => $order_type_map[$order_type]['label'],
+                'href'    => null,
+                'onclick' => null,
+                'active'  => true,
+            ];
+        }
+        break;
+
+    case 'import_sales':
+        $breadcrumbs[] = [
+            'icon'    => '📦',
+            'label'   => 'All Orders',
+            'href'    => 'index.php?view=orders',
+            'onclick' => null,
+            'active'  => false,
+        ];
+        $breadcrumbs[] = [
+            'icon'    => '📥',
+            'label'   => 'Import Sales',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+
+    case 'leads':
+        $breadcrumbs[] = [
+            'icon'    => '🎯',
+            'label'   => 'Leads',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+
+    case 'trends':
+        if ($user_role === 'Operator') {
+            $breadcrumbs[] = [
+                'icon'    => '💵',
+                'label'   => 'B2B Untested',
+                'href'    => null,
+                'onclick' => null,
+                'active'  => true,
+            ];
+        } else {
+            $trends_tab = $_GET['tab'] ?? '';
+            $trends_tab_map = [
+                'tab-velocity'  => ['icon' => '🔥', 'label' => 'Demand Velocity'],
+                'tab-pricing'   => ['icon' => '💹', 'label' => 'Pricing Curves'],
+                'tab-cpu'       => ['icon' => '🖥️', 'label' => 'CPU Pricing'],
+                'tab-customers' => ['icon' => '👥', 'label' => 'Customer Insights'],
+                'tab-matrix'    => ['icon' => '💵', 'label' => 'B2B Untested'],
+                'tab-tested'    => ['icon' => '🏷️', 'label' => 'Tested Market'],
+            ];
+            if (isset($trends_tab_map[$trends_tab])) {
+                $breadcrumbs[] = [
+                    'icon'    => '📈',
+                    'label'   => 'Trends',
+                    'href'    => 'index.php?view=trends',
+                    'onclick' => null,
+                    'active'  => false,
+                ];
+                $breadcrumbs[] = [
+                    'icon'    => $trends_tab_map[$trends_tab]['icon'],
+                    'label'   => $trends_tab_map[$trends_tab]['label'],
+                    'href'    => null,
+                    'onclick' => null,
+                    'active'  => true,
+                ];
+            } else {
+                $breadcrumbs[] = [
+                    'icon'    => '📈',
+                    'label'   => 'Trends Analysis',
+                    'href'    => null,
+                    'onclick' => null,
+                    'active'  => true,
+                ];
+            }
+        }
+        break;
+
+    case 'calendar':
+        $breadcrumbs[] = [
+            'icon'    => '📅',
+            'label'   => 'Calendar',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+
+    case 'inbound':
+        $breadcrumbs[] = [
+            'icon'    => '📥',
+            'label'   => 'Inbound',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+
+    case 'settings':
+        $breadcrumbs[] = [
+            'icon'    => '⚙️',
+            'label'   => 'Settings',
+            'href'    => null,
+            'onclick' => null,
+            'active'  => true,
+        ];
+        break;
+}
+
 // BUFFERS the page content so sub-pages can still do redirects or set headers if needed (though top-level is better)
 ob_start();
 include $active_route['page'];
@@ -145,238 +393,54 @@ $page_content = ob_get_clean();
     <?= UI::theme_init_script() ?>
     <?= UI::render_notifications() ?>
     <div class="breadcrumb-container" role="banner">
-        <nav class="breadcrumbs">
-            <?php if ($user_role === 'Admin'): ?>
-                <a href="index.php?reset=1"
-                    onclick="if (typeof clearActiveCustomer === 'function') { clearActiveCustomer(); }"
-                    class="crumb <?= !isset($_GET['customer_id']) && (!isset($_GET['view']) || $_GET['view'] === 'default') ? 'active' : '' ?>">
-                    <span class="step-num">1</span> Customers
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <!-- Order Manager Root Pill + Pop-Out Portal Return Pill -->
+            <div class="breadcrumb-portal-group" id="breadcrumb-portal-group">
+                <button type="button"
+                    id="portal-pill-trigger"
+                    class="crumb crumb-root"
+                    onclick="togglePortalPill(event)"
+                    aria-expanded="false"
+                    aria-controls="portal-back-pill"
+                    title="Tap to reveal link back to Operations Portal (/app/)">
+                    <span class="crumb-root-badge" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10"></line>
+                            <line x1="12" y1="20" x2="12" y2="4"></line>
+                            <line x1="6" y1="20" x2="6" y2="14"></line>
+                        </svg>
+                    </span>
+                    <span class="crumb-label">Order Manager</span>
+                    <span class="crumb-root-caret" aria-hidden="true">›</span>
+                </button>
+                <a href="../index.php"
+                    id="portal-back-pill"
+                    class="crumb crumb-portal-pop"
+                    hidden
+                    title="Return to Operations Portal (/app/)">
+                    <span class="portal-pop-arrow" aria-hidden="true">←</span>
+                    <span class="crumb-label">Back to /app/</span>
                 </a>
+            </div>
 
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'register'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">2</span> Register
+            <?php foreach ($breadcrumbs as $crumb): ?>
+                <span class="separator" aria-hidden="true">›</span>
+                <?php if (!empty($crumb['href'])): ?>
+                    <a href="<?= htmlspecialchars($crumb['href']) ?>"
+                        <?= !empty($crumb['onclick']) ? 'onclick="' . htmlspecialchars($crumb['onclick'], ENT_QUOTES) . '"' : '' ?>
+                        class="crumb <?= !empty($crumb['active']) ? 'active' : '' ?>"
+                        <?= !empty($crumb['active']) ? 'aria-current="page"' : '' ?>>
+                        <span class="crumb-icon" aria-hidden="true"><?= $crumb['icon'] ?></span>
+                        <span class="crumb-label"><?= htmlspecialchars($crumb['label']) ?></span>
                     </a>
+                <?php else: ?>
+                    <span class="crumb <?= !empty($crumb['active']) ? 'active' : '' ?>"
+                        <?= !empty($crumb['active']) ? 'aria-current="page"' : '' ?>>
+                        <span class="crumb-icon" aria-hidden="true"><?= $crumb['icon'] ?></span>
+                        <span class="crumb-label"><?= htmlspecialchars($crumb['label']) ?></span>
+                    </span>
                 <?php endif; ?>
-
-                <?php if (isset($_GET['customer_id'])): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">2</span> Order Entry <?= isset($_GET['order_id']) ? '(' . htmlspecialchars($_GET['order_id']) . ')' : '' ?>
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'warehouse'): ?>
-                    <span class="separator">/</span>
-                    <?php if (!$selected_loc && !$selected_zone): ?>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">🏬</span> Warehouse
-                        </a>
-                    <?php elseif ($selected_zone && !$selected_loc): ?>
-                        <a href="index.php?view=warehouse" class="crumb">
-                            <span class="step-num">🏬</span> Warehouse
-                        </a>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">🏢</span> Zone <?= htmlspecialchars($selected_zone) ?>
-                        </a>
-                    <?php elseif ($selected_loc): ?>
-                        <a href="index.php?view=warehouse" class="crumb">
-                            <span class="step-num">🏬</span> Warehouse
-                        </a>
-                        <?php if ($selected_zone): ?>
-                            <span class="separator">/</span>
-                            <a href="index.php?view=warehouse&sector=<?= urlencode($selected_sector) ?>&zone=<?= urlencode($selected_zone) ?>" class="crumb">
-                                <span class="step-num">🏢</span> Zone <?= htmlspecialchars($selected_zone) ?>
-                            </a>
-                        <?php endif; ?>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">📍</span> Shelf <?= htmlspecialchars($selected_loc) ?>
-                        </a>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'import_warehouse'): ?>
-                    <span class="separator">/</span>
-                    <a href="index.php?view=warehouse" class="crumb">
-                        <span class="step-num">🏬</span> Warehouse
-                    </a>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">📥</span> Import Manifest
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'orders'): ?>
-                    <span class="separator">/</span>
-                    <?php if (isset($_GET['type']) && $_GET['type'] === 'completed'): ?>
-                        <a href="index.php?view=orders" class="crumb">
-                            <span class="step-num">📦</span> All Orders
-                        </a>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">✅</span> Finalized History
-                        </a>
-                    <?php elseif (isset($_GET['type']) && $_GET['type'] === 'weekly'): ?>
-                        <a href="index.php?view=orders" class="crumb">
-                            <span class="step-num">📦</span> All Orders
-                        </a>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">📊</span> Weekly Summary
-                        </a>
-                    <?php elseif (isset($_GET['type']) && $_GET['type'] === 'active'): ?>
-                        <a href="index.php?view=orders" class="crumb">
-                            <span class="step-num">📦</span> All Orders
-                        </a>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">⚡</span> Active Batches
-                        </a>
-                    <?php else: ?>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">📦</span> All Orders
-                        </a>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'import_sales'): ?>
-                    <span class="separator">/</span>
-                    <a href="index.php?view=orders" class="crumb">
-                        <span class="step-num">📦</span> All Orders
-                    </a>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">📥</span> Import Sales
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'leads'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">🎯</span> Leads
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'trends'): ?>
-                    <span class="separator">/</span>
-                    <?php if (isset($_GET['tab']) && $_GET['tab'] === 'tab-matrix'): ?>
-                        <a href="index.php?view=trends" class="crumb">
-                            <span class="step-num">📈</span> Trends
-                        </a>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">💵</span> B2B Untested
-                        </a>
-                    <?php else: ?>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">📈</span> Trends Analysis
-                        </a>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'calendar'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">📅</span> Calendar
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'inbound'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">📥</span> Inbound
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'settings'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">⚙️</span> Settings
-                    </a>
-                <?php endif; ?>
-
-            <?php elseif ($user_role === 'Front Desk'): ?>
-                <a href="index.php?view=calendar" class="crumb <?= !isset($_GET['view']) || $_GET['view'] === 'calendar' ? 'active' : '' ?>">
-                    <span class="step-num">📅</span> Calendar Portal
-                </a>
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'trends'): ?>
-                    <span class="separator">/</span>
-                    <?php if (isset($_GET['tab']) && $_GET['tab'] === 'tab-matrix'): ?>
-                        <a href="index.php?view=trends" class="crumb">
-                            <span class="step-num">📈</span> Trends
-                        </a>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">💵</span> B2B Untested
-                        </a>
-                    <?php else: ?>
-                        <a href="index.php?view=trends" class="crumb active">
-                            <span class="step-num">📈</span> Trends Analysis
-                        </a>
-                    <?php endif; ?>
-                <?php endif; ?>
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'settings'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">⚙️</span> Personal Settings
-                    </a>
-                <?php endif; ?>
-
-            <?php else: ?>
-                <a href="index.php?view=warehouse" class="crumb <?= (!isset($_GET['zone']) && !isset($_GET['loc']) && (!isset($_GET['view']) || $_GET['view'] === 'warehouse')) ? 'active' : '' ?>">
-                    <span class="step-num">🏬</span> Warehouse Portal
-                </a>
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'warehouse'): ?>
-                    <?php if ($selected_zone && !$selected_loc): ?>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">🏢</span> Zone <?= htmlspecialchars($selected_zone) ?>
-                        </a>
-                    <?php elseif ($selected_loc): ?>
-                        <?php if ($selected_zone): ?>
-                            <span class="separator">/</span>
-                            <a href="index.php?view=warehouse&sector=<?= urlencode($selected_sector) ?>&zone=<?= urlencode($selected_zone) ?>" class="crumb">
-                                <span class="step-num">🏢</span> Zone <?= htmlspecialchars($selected_zone) ?>
-                            </a>
-                        <?php endif; ?>
-                        <span class="separator">/</span>
-                        <a href="#" class="crumb active">
-                            <span class="step-num">📍</span> Shelf <?= htmlspecialchars($selected_loc) ?>
-                        </a>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'import_warehouse'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">📥</span> Import Manifest
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'inbound'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">📥</span> Inbound Portal
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'trends'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">💵</span> B2B Untested
-                    </a>
-                <?php endif; ?>
-
-                <?php if (isset($_GET['view']) && $_GET['view'] === 'settings'): ?>
-                    <span class="separator">/</span>
-                    <a href="#" class="crumb active">
-                        <span class="step-num">⚙️</span> Personal Settings
-                    </a>
-                <?php endif; ?>
-            <?php endif; ?>
+            <?php endforeach; ?>
         </nav>
 
         <?php if ($active_key === 'inbound'): ?>
@@ -398,78 +462,145 @@ $page_content = ob_get_clean();
         <?php endif; ?>
 
         <!-- Consolidated Hamburger Navigation Menu -->
-        <div class="nav-hamburger-container" style="position: relative; z-index: 100;">
-            <button type="button" class="btn-hamburger" onclick="toggleNavDropdown(event)" aria-label="Toggle navigation menu" style="width: 44px; height: 40px; border-radius: 12px; background: white; border: 1px solid var(--border-color); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; transition: all 0.2s; box-shadow: var(--shadow-sm);">
+        <div class="nav-hamburger-container">
+            <button type="button"
+                id="btn-hamburger-toggle"
+                class="btn-hamburger"
+                onclick="toggleNavDropdown(event)"
+                aria-label="Toggle navigation menu"
+                aria-expanded="false"
+                aria-controls="nav-dropdown-menu">
                 ☰
             </button>
-            <div id="nav-dropdown-menu" class="nav-dropdown" style="display: none; position: absolute; top: calc(100% + 8px); right: 0; border: 1px solid var(--border-color); border-radius: var(--border-radius-md); box-shadow: var(--shadow-lg); width: 220px; padding: 8px; flex-direction: column; gap: 4px; animation: fadeInDown 0.2s cubic-bezier(0.16, 1, 0.3, 1);">
+            <div id="nav-dropdown-menu" class="nav-dropdown" hidden>
+                <?php if ($user_role === 'Admin'): ?>
+                    <a href="index.php?reset=1"
+                        onclick="<?= htmlspecialchars($customers_reset_onclick, ENT_QUOTES) ?>"
+                        class="dropdown-item <?= $active_key === 'default' ? 'active' : '' ?>">
+                        <span>👥</span> Customers
+                    </a>
+                <?php endif; ?>
+
                 <?php if ($user_role === 'Admin' || $user_role === 'Front Desk'): ?>
-                    <a href="index.php?view=calendar" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'calendar' ? 'active' : '' ?>">
+                    <a href="index.php?view=calendar" class="dropdown-item <?= $active_key === 'calendar' ? 'active' : '' ?>">
                         <span>📅</span> Calendar
                     </a>
                 <?php endif; ?>
 
                 <?php if ($user_role === 'Admin'): ?>
-                    <a href="index.php?view=leads" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'leads' ? 'active' : '' ?>">
+                    <a href="index.php?view=leads" class="dropdown-item <?= $active_key === 'leads' ? 'active' : '' ?>">
                         <span>🎯</span> Leads
                     </a>
                 <?php endif; ?>
 
                 <?php if ($user_role === 'Admin' || $user_role === 'Operator'): ?>
-                    <a href="index.php?view=warehouse" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'warehouse' ? 'active' : '' ?>">
+                    <a href="index.php?view=warehouse" class="dropdown-item <?= in_array($active_key, ['warehouse', 'import_warehouse']) ? 'active' : '' ?>">
                         <span>🏬</span> Warehouse
                     </a>
                 <?php endif; ?>
 
                 <?php if ($user_role === 'Admin'): ?>
-                    <a href="index.php?view=orders" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'orders' ? 'active' : '' ?>">
+                    <a href="index.php?view=orders" class="dropdown-item <?= in_array($active_key, ['orders', 'import_sales']) ? 'active' : '' ?>">
                         <span>📦</span> All Orders
                     </a>
                 <?php endif; ?>
 
                 <?php if ($user_role === 'Admin' || $user_role === 'Front Desk'): ?>
-                    <a href="index.php?view=trends" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'trends' && (!isset($_GET['tab']) || $_GET['tab'] !== 'tab-matrix') ? 'active' : '' ?>">
+                    <a href="index.php?view=trends" class="dropdown-item <?= $active_key === 'trends' && (!isset($_GET['tab']) || $_GET['tab'] !== 'tab-matrix') ? 'active' : '' ?>">
                         <span>📈</span> Trends Analysis
                     </a>
                 <?php endif; ?>
 
                 <?php if ($user_role === 'Admin' || $user_role === 'Operator'): ?>
-                    <a href="index.php?view=trends&tab=tab-matrix" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'trends' && isset($_GET['tab']) && $_GET['tab'] === 'tab-matrix' ? 'active' : '' ?>">
+                    <a href="index.php?view=trends&tab=tab-matrix" class="dropdown-item <?= $active_key === 'trends' && isset($_GET['tab']) && $_GET['tab'] === 'tab-matrix' ? 'active' : '' ?>">
                         <span>💵</span> B2B Untested
                     </a>
                 <?php endif; ?>
 
                 <?php if ($user_role === 'Admin' || $user_role === 'Operator'): ?>
-                    <a href="index.php?view=inbound" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'inbound' ? 'active' : '' ?>">
+                    <a href="index.php?view=inbound" class="dropdown-item <?= $active_key === 'inbound' ? 'active' : '' ?>">
                         <span>📥</span> Inbound
                     </a>
                 <?php endif; ?>
 
-                <a href="index.php?view=settings" class="dropdown-item <?= isset($_GET['view']) && $_GET['view'] === 'settings' ? 'active' : '' ?>">
+                <a href="index.php?view=settings" class="dropdown-item <?= $active_key === 'settings' ? 'active' : '' ?>">
                     <span>⚙️</span> Settings
                 </a>
             </div>
         </div>
 
         <script>
-        function toggleNavDropdown(event) {
-            event.stopPropagation();
-            const menu = document.getElementById('nav-dropdown-menu');
-            if (menu) {
-                const isOpen = menu.style.display === 'flex';
-                menu.style.display = isOpen ? 'none' : 'flex';
-
-                if (!isOpen) {
-                    const closeMenu = (e) => {
-                        if (!menu.contains(e.target)) {
-                            menu.style.display = 'none';
-                            document.removeEventListener('click', closeMenu);
-                        }
-                    };
-                    document.addEventListener('click', closeMenu);
-                }
+        (function () {
+            function closePortalPill() {
+                const group = document.getElementById('breadcrumb-portal-group');
+                const trigger = document.getElementById('portal-pill-trigger');
+                const popPill = document.getElementById('portal-back-pill');
+                if (group) group.classList.remove('is-open');
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+                if (popPill) popPill.hidden = true;
             }
-        }
+
+            function closeNavDropdown() {
+                const menu = document.getElementById('nav-dropdown-menu');
+                const btn = document.getElementById('btn-hamburger-toggle');
+                if (menu) menu.hidden = true;
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            }
+
+            window.togglePortalPill = function (event) {
+                event.stopPropagation();
+                const group = document.getElementById('breadcrumb-portal-group');
+                const trigger = document.getElementById('portal-pill-trigger');
+                const popPill = document.getElementById('portal-back-pill');
+                if (!group || !trigger || !popPill) return;
+
+                const willOpen = popPill.hidden;
+                closeNavDropdown();
+
+                if (willOpen) {
+                    popPill.hidden = false;
+                    group.classList.add('is-open');
+                    trigger.setAttribute('aria-expanded', 'true');
+                } else {
+                    closePortalPill();
+                }
+            };
+
+            window.toggleNavDropdown = function (event) {
+                event.stopPropagation();
+                const menu = document.getElementById('nav-dropdown-menu');
+                const btn = document.getElementById('btn-hamburger-toggle');
+                if (!menu || !btn) return;
+
+                const willOpen = menu.hidden;
+                closePortalPill();
+
+                if (willOpen) {
+                    menu.hidden = false;
+                    btn.setAttribute('aria-expanded', 'true');
+                } else {
+                    closeNavDropdown();
+                }
+            };
+
+            document.addEventListener('click', function (e) {
+                const group = document.getElementById('breadcrumb-portal-group');
+                if (group && !group.contains(e.target)) {
+                    closePortalPill();
+                }
+                const navContainer = document.querySelector('.nav-hamburger-container');
+                if (navContainer && !navContainer.contains(e.target)) {
+                    closeNavDropdown();
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    closePortalPill();
+                    closeNavDropdown();
+                }
+            });
+        })();
         </script>
     </div>
 
